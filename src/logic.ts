@@ -5,6 +5,7 @@ export type Item = {
   id: string; name: string; brand: string; model: string; category: string
   weight: number /* g */; volume: number /* L, packed */
   specs: Record<string, string>; note: string; url: string; photo?: Blob
+  barcode?: string /* EAN/UPC digits, normalised with normBarcode */
 }
 export type Entry = { itemId: string; qty: number; status: Status }
 export type Pack = { id: string; name: string; target: number /* g, compared to total */; entries: Entry[] }
@@ -149,3 +150,53 @@ export const STARTER: Omit<Item, 'id'>[] = [
 ].map(([name, category, weight, volume, specs]) => ({
   name, category, weight, volume, specs, brand: '', model: '', note: 'Valeur typique, à ajuster', url: '',
 } as Omit<Item, 'id'>))
+
+// --- Barcodes (EAN-8, UPC-A, EAN-13, GTIN-14) ---
+
+// UPC-A (12 digits) is EAN-13 with a leading 0: store one form so both scans match.
+export const normBarcode = (s: string) => {
+  const d = s.replace(/\D/g, '')
+  return d.length === 12 ? '0' + d : d
+}
+
+// GS1 check digit: weights 3,1,3,1… from the right, excluding the check digit.
+export function validBarcode(s: string) {
+  const d = s.replace(/\D/g, '')
+  if (![8, 12, 13, 14].includes(d.length)) return false
+  let sum = 0
+  for (let i = d.length - 2, w = 3; i >= 0; i--, w = 4 - w) sum += +d[i] * w
+  return (10 - (sum % 10)) % 10 === +d[d.length - 1]
+}
+
+const WEIGHT_UNIT: [RegExp, number][] = [[/kg|kilo/i, 1000], [/lb|pound/i, 453.592], [/oz|ounce/i, 28.3495], [/g/i, 1]]
+// "0.8 Pounds", "12 oz", "1,2 kg" -> grams (0 if unknown)
+export function parseWeight(s = '') {
+  const m = /([\d.,]+)\s*([a-z]+)/i.exec(s)
+  const f = m && WEIGHT_UNIT.find(([r]) => r.test(m[2]))?.[1]
+  return m && f ? Math.round(Number(m[1].replace(',', '.')) * f) : 0
+}
+
+export type Found = Partial<Pick<Item, 'name' | 'brand' | 'model' | 'category' | 'weight' | 'volume' | 'specs' | 'url' | 'note'>> & { source: string }
+
+// Open Products Facts /api/v2/product/<code>.json
+export function fromOPF(j: any): Found | null {
+  const p = j?.status === 1 && j.product
+  if (!p?.product_name) return null
+  const name = String(p.product_name).trim(), brand = String(p.brands ?? '').split(',')[0].trim()
+  return { source: 'Open Products Facts', name, brand, model: name, category: guessCategory(`${(p.categories_tags ?? []).join(' ')} ${name}`) }
+}
+
+// UPCitemdb /prod/trial/lookup?upc=<code>. Its "model" is a shop SKU and "weight" often the shipping weight.
+export function fromUPC(j: any): Found | null {
+  const it = j?.code === 'OK' && j.items?.[0]
+  if (!it?.title) return null
+  const weight = parseWeight(it.weight)
+  return {
+    source: 'UPCitemdb', name: it.title, brand: it.brand ?? '', model: it.title, weight,
+    category: guessCategory(`${it.category ?? ''} ${it.title}`),
+    note: weight ? `Poids importé (${it.weight}) : souvent le poids d'expédition, à vérifier.` : '',
+  }
+}
+
+// Built-in catalogue (src/catalogue.json, maintained in the git repo): an Item without id/photo.
+export type CatalogueEntry = Omit<Item, 'id' | 'photo'> & { barcode: string }

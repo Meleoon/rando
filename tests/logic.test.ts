@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseCSV, parseLighterPack, totals, tilesFor, parseGPX, lon2x, lat2y, type Item } from '../src/logic.ts'
+import { parseCSV, parseLighterPack, totals, tilesFor, parseGPX, lon2x, lat2y, normBarcode, validBarcode, parseWeight, fromOPF, fromUPC, type Item } from '../src/logic.ts'
 import { ICONS } from '../src/icons.ts'
 
 test('CSV: quotes, escaped quotes, CRLF, semicolons', () => {
@@ -45,4 +45,43 @@ test('icons are 12x12', () => {
     assert.equal(rows.length, 12, k)
     rows.forEach((r, i) => assert.equal(r.length, 12, `${k} row ${i}`))
   }
+})
+
+
+test('barcodes: check digit and UPC/EAN normalisation', () => {
+  assert.ok(validBarcode('0040818066478')) // EAN-13, Therm-a-Rest NeoAir XLite
+  assert.ok(validBarcode('040818066478')) // same as UPC-A
+  assert.ok(validBarcode('3608439581571'))
+  assert.ok(validBarcode('96385074')) // EAN-8
+  assert.ok(!validBarcode('0040818066477'))
+  assert.ok(!validBarcode('12345'))
+  assert.equal(normBarcode('040818066478'), normBarcode('0040818066478'))
+})
+
+test('weights from lookup services', () => {
+  assert.equal(parseWeight('0.8 Pounds'), 363)
+  assert.equal(parseWeight('12 oz'), 340)
+  assert.equal(parseWeight('1,2 kg'), 1200)
+  assert.equal(parseWeight('350 g'), 350)
+  assert.equal(parseWeight(''), 0)
+})
+
+test('lookup responses (recorded from the real APIs)', () => {
+  const upc = fromUPC({ code: 'OK', total: 1, items: [{ ean: '0040818066478', title: 'Thermarest NeoAir Xlite Sleeping Pad (Regular)', brand: 'Thermarest', model: '1210260516516', weight: '0.8 Pounds', category: 'Sporting Goods > Outdoor Recreation > Camping & Hiking > Sleeping Pads' }] })
+  assert.equal(upc?.brand, 'Thermarest'); assert.equal(upc?.weight, 363); assert.equal(upc?.category, 'matelas')
+  assert.equal(fromUPC({ code: 'OK', total: 0, items: [] }), null)
+  const opf = fromOPF({ code: '3608439581571', product: { brands: 'Quechua', categories_tags: ['fr:Loisirs', 'fr:Sport outdoor'], product_name: 'air basic 140' }, status: 1 })
+  assert.equal(opf?.brand, 'Quechua'); assert.equal(opf?.name, 'air basic 140')
+  assert.equal(fromOPF({ code: '0040818066478', status: 0, status_verbose: 'product not found' }), null)
+})
+
+test('built-in catalogue entries are valid', async () => {
+  const { CATEGORIES } = await import('../src/logic.ts')
+  const cat = JSON.parse((await import('node:fs')).readFileSync(new URL('../src/catalogue.json', import.meta.url), 'utf8'))
+  for (const e of cat) {
+    assert.ok(validBarcode(e.barcode) && normBarcode(e.barcode) === e.barcode, e.barcode)
+    assert.ok(e.name && CATEGORIES[e.category], e.barcode)
+    assert.equal(typeof e.weight, 'number')
+  }
+  assert.equal(new Set(cat.map((e: { barcode: string }) => e.barcode)).size, cat.length, 'duplicate barcode')
 })

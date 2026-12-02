@@ -8,7 +8,7 @@ export default defineConfig({
     preact(),
     VitePWA({
       registerType: 'autoUpdate',
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2,wasm}'], maximumFileSizeToCacheInBytes: 3e6 }, // wasm = barcode reader, ~1 MB
       manifest: {
         name: 'Sac à dos – rando', short_name: 'Rando', lang: 'fr',
         start_url: '.', scope: '.', display: 'standalone', background_color: '#2d2a24', theme_color: '#2d2a24',

@@ -10,6 +10,7 @@ export const db = new Dexie('rando') as Dexie & {
   hikes: EntityTable<Hike, 'id'>; tiles: EntityTable<Tile, 'key'>; zones: EntityTable<Zone, 'id'>
 }
 db.version(1).stores({ items: 'id, category', packs: 'id', notes: 'id, updatedAt', hikes: 'id, date', tiles: 'key, *zones', zones: 'id' })
+db.version(2).stores({ items: 'id, category, barcode' }) // v2: barcode index, existing items untouched
 
 export const uid = () => crypto.randomUUID()
 

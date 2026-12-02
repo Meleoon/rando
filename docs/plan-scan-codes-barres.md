@@ -1,6 +1,12 @@
 # Plan : scan de code-barres et base d'équipements
 
-Statut : **proposition, rien n'est codé**. Vérifications faites le 2 décembre 2026.
+Statut : **réalisé le 3 décembre 2026**, avec un changement par rapport à la proposition ci-dessous :
+l'app reste sur le seul téléphone de ton ami, sans service tiers. Donc **pas de relais Cloudflare** ni d'export de catalogue entre téléphones.
+UPCitemdb est interrogé **depuis le poste du développeur** par `scripts/catalogue.ts`, et les résultats sont stockés dans `src/catalogue.json`,
+livré avec l'app (hors ligne). Conditions UPCitemdb lues : offre gratuite sans clé ni attribution, 100 requêtes/jour, 1 toutes les 10 s ;
+rien sur le cache, ni pour ni contre.
+
+Vérifications initiales faites le 2 décembre 2026.
 
 ## 1. Où le scan s'intègre dans le code existant
 

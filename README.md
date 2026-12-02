@@ -19,8 +19,17 @@ npm run build && npm run preview   # version hors ligne réelle (service worker)
 Ouvrir l'adresse dans Chrome → menu ⋮ → **Ajouter à l'écran d'accueil / Installer l'application**.
 Puis : ouvrir l'onglet Carte avec du réseau, cadrer la zone, « ⬇ Zone ». Ensuite mode avion pour vérifier.
 
+## Catalogue de codes-barres (partagé via ce dépôt)
+Le fichier `src/catalogue.json` est livré dans l'app et consultable hors ligne. Pour ajouter des produits :
+```
+node scripts/catalogue.ts 0040818066478 3608439581571
+```
+Le script interroge Open Products Facts puis UPCitemdb (offre gratuite : 100 requêtes/jour, une toutes les 10 s). Corrige ensuite à la main dans `src/catalogue.json` le poids réel et les caractéristiques (`"specs": { "rValue": "4.5" }`, voir les clés dans `CATEGORIES` de `src/logic.ts`), puis `npm test` et push : l'app de ton ami se met à jour toute seule.
+
+Dans l'app, un scan cherche : 1) ses propres équipements, 2) ce catalogue, 3) Open Products Facts (si réseau). Sinon la fiche se remplit à la main et est retrouvée au scan suivant.
+
 ## Ce qui demande du réseau
-Télécharger une zone de carte, afficher une zone non téléchargée, recevoir une mise à jour de l'app. Tout le reste fonctionne hors ligne.
+Télécharger une zone de carte, afficher une zone non téléchargée, recevoir une mise à jour de l'app (et le catalogue), chercher un code-barres inconnu sur Open Products Facts. Tout le reste fonctionne hors ligne.
 
 ## Code
 - `src/logic.ts` : logique pure (types, catégories, totaux, CSV LighterPack, tuiles, GPX) — réutilisable pour une future app native.
