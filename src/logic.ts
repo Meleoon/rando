@@ -6,11 +6,12 @@ export type Item = {
   weight: number /* g */; volume: number /* L, packed */
   specs: Record<string, string>; note: string; url: string; photo?: Blob
   barcode?: string /* EAN/UPC digits, normalised with normBarcode */
+  icon?: string /* id from icons.ts; default = category icon */
 }
 export type Entry = { itemId: string; qty: number; status: Status }
-export type Pack = { id: string; name: string; target: number /* g, compared to total */; entries: Entry[] }
+export type Pack = { id: string; name: string; target: number /* g, compared to total */; entries: Entry[]; icon?: string }
 export type Note = { id: string; title: string; body: string; packId?: string; hikeId?: string; updatedAt: number }
-export type Hike = { id: string; name: string; date: string; packId?: string; lat?: number; lon?: number; gpx?: string }
+export type Hike = { id: string; name: string; date: string; packId?: string; lat?: number; lon?: number; gpx?: string; icon?: string }
 
 export const CATEGORIES: Record<string, { label: string; fields: [string, string][] }> = {
   abri: { label: 'Abri / tente', fields: [['poidsMini', 'Poids mini (g)'], ['places', 'Places']] },

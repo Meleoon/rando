@@ -3,6 +3,7 @@ import { db, deleteItem, uid, useLive } from './db.ts'
 import { CATEGORIES, normBarcode, validBarcode, type Item } from './logic.ts'
 import { lookup } from './lookup.ts'
 import { Scanner } from './Scanner.tsx'
+import { IconField } from './IconPicker.tsx'
 
 // Shrink photos to 800 px JPEG so hundreds of items stay small on the phone.
 async function shrink(file: File): Promise<Blob> {
@@ -70,7 +71,10 @@ export function ItemForm({ item, onClose }: { item: Item | null; onClose: () => 
       <button class="btn" onClick={() => setScanning(true)}>📷 Scanner</button>
     </div>
     {scanMsg && <p class="muted">{scanMsg}</p>}
-    <label class="f">Nom<input value={f.name} onInput={e => set({ name: e.currentTarget.value })} /></label>
+    <div class="row">
+      <IconField value={f.icon} fallback={f.category} auto="Icône de la catégorie" onPick={icon => set({ icon })} />
+      <label class="f grow">Nom<input value={f.name} onInput={e => set({ name: e.currentTarget.value })} /></label>
+    </div>
     <div class="row">
       <label class="f grow">Marque<input list="brands" value={f.brand} onInput={e => set({ brand: e.currentTarget.value })} /></label>
       <label class="f grow">Modèle<input list="models" value={f.model} onInput={e => onModel(e.currentTarget.value)} /></label>

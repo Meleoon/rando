@@ -1,13 +1,11 @@
 import { useState } from 'preact/hooks'
 import { db, uid, useLive } from './db.ts'
 import { CATEGORIES, kg, totals, type Item, type Pack, type Status } from './logic.ts'
-import { iconSvg } from './icons.ts'
+import { Icon, IconField } from './IconPicker.tsx'
 import { longPressDrag, wasDragging } from './drag.ts'
 import { ItemForm } from './ItemForm.tsx'
 
 const STATUS: [Status, string][] = [['pack', 'Dans le sac'], ['worn', 'Porté'], ['consumable', 'Consommable']]
-
-export const Icon = ({ cat }: { cat: string }) => <span class="ic" dangerouslySetInnerHTML={{ __html: iconSvg(cat) }} />
 
 async function addToPack(packId: string, itemId: string) {
   const status: Status = (await db.items.get(itemId))?.category === 'nourriture' ? 'consumable' : 'pack'
@@ -68,7 +66,7 @@ export function Inventory() {
       <div class="grid">
         {shown.map(i => <div key={i.id} class={'slot' + (sel?.id === i.id && !sel.inPack ? ' sel' : '')} title={i.name}
           onPointerDown={press('item:' + i.id)} onClick={() => tap(i.id, false)} onContextMenu={e => e.preventDefault()}>
-          <Icon cat={i.category} /><span class="lbl">{i.name}</span></div>)}
+          <Icon id={i.icon ?? i.category} /><span class="lbl">{i.name}</span></div>)}
         <button class="slot add" onClick={() => setEdit('new')} aria-label="Nouvel équipement">+</button>
       </div>
       <p class="muted">Toucher : infos · toucher 2× : modifier · appui long + glisser vers un sac (ou toucher l'objet puis le sac).</p>
@@ -94,7 +92,7 @@ export function Inventory() {
       </div>}
       <div class="hotbar">
         {packs.map(p => <div key={p.id} class={'slot' + (p.id === pack?.id ? ' sel' : '')} data-drop={'pack:' + p.id} onClick={() => hotbarTap(p)}>
-          <Icon cat="sac" /><span class="lbl">{p.name}</span></div>)}
+          <Icon id={p.icon ?? 'sac'} /><span class="lbl">{p.name}</span></div>)}
         <button class="slot add" onClick={newPack} aria-label="Nouveau sac">+</button>
       </div>
     </div>
@@ -127,7 +125,8 @@ function PackPanel({ pack, byId, sel, tap, press, choose }: {
   const remove = () => confirm(`Supprimer le sac « ${pack.name} » ? (les équipements restent dans l'inventaire)`) && db.packs.delete(pack.id)
 
   return <div class="panel" data-drop="panel">
-    <div class="row"><h2 class="grow" onClick={rename}>🎒 {pack.name}</h2>
+    <div class="row"><IconField value={pack.icon} fallback="sac" onPick={icon => db.packs.update(pack.id, { icon })} />
+      <h2 class="grow" onClick={rename}>{pack.name}</h2>
       <button class="btn" onClick={duplicate}>Dupliquer</button><button class="btn danger" onClick={remove}>Suppr.</button></div>
     <div class="stats">
       <span><b>Poids total</b></span><b>{kg(t.total)}</b>
@@ -147,7 +146,7 @@ function PackPanel({ pack, byId, sel, tap, press, choose }: {
       {pack.entries.map(e => { const i = byId.get(e.itemId); return i && <div key={e.itemId}
         class={`slot ${e.status}` + (sel?.id === e.itemId && sel.inPack ? ' sel' : '')}
         onPointerDown={press('entry:' + e.itemId)} onClick={() => tap(e.itemId, true)} onContextMenu={ev => ev.preventDefault()}>
-        <Icon cat={i.category} />{e.qty > 1 && <span class="qty">{e.qty}</span>}</div> })}
+        <Icon id={i.icon ?? i.category} />{e.qty > 1 && <span class="qty">{e.qty}</span>}</div> })}
     </div>
     <p class="muted">Bleu : porté · vert : consommable. Glisse un objet du sac vers l'inventaire pour le retirer.</p>
   </div>

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { parseCSV, parseLighterPack, totals, tilesFor, parseGPX, lon2x, lat2y, normBarcode, validBarcode, parseWeight, fromOPF, fromUPC, type Item } from '../src/logic.ts'
-import { ICONS } from '../src/icons.ts'
+import { ICONS, ICON_GROUPS, PALETTE } from '../src/icons.ts'
 
 test('CSV: quotes, escaped quotes, CRLF, semicolons', () => {
   assert.deepEqual(parseCSV('a,"b,c","d ""e"""\r\n1,2,3\n'), [['a', 'b,c', 'd "e"'], ['1', '2', '3']])
@@ -43,8 +43,14 @@ test('GPX points', () => {
 test('icons are 12x12', () => {
   for (const [k, rows] of Object.entries(ICONS)) {
     assert.equal(rows.length, 12, k)
-    rows.forEach((r, i) => assert.equal(r.length, 12, `${k} row ${i}`))
+    rows.forEach((r, i) => {
+      assert.equal(r.length, 12, `${k} row ${i}`)
+      for (const c of r) assert.ok(c === '.' || PALETTE[c], `${k} row ${i}: colour ${c}`)
+    })
   }
+  const offered = ICON_GROUPS.flatMap(([, list]) => list.map(([id]) => id))
+  assert.deepEqual(offered.filter(id => !ICONS[id]), [], 'picker lists unknown icons')
+  assert.deepEqual(Object.keys(ICONS).filter(id => !offered.includes(id)), [], 'icons missing from picker')
 })
 
 

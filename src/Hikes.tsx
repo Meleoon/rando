@@ -3,6 +3,7 @@ import { db, uid, useLive } from './db.ts'
 import { kg, parseGPX, totals, type Hike } from './logic.ts'
 import { Sun, today } from './Sun.tsx'
 import { Notes } from './Notes.tsx'
+import { Icon, IconField } from './IconPicker.tsx'
 
 export function Hikes({ showOnMap }: { showOnMap: (id: string) => void }) {
   const hikes = useLive(() => db.hikes.orderBy('date').reverse().toArray()) ?? []
@@ -17,7 +18,7 @@ export function Hikes({ showOnMap }: { showOnMap: (id: string) => void }) {
   }
   return <div class="panel">
     <div class="row"><h2 class="grow">Randonnées</h2><button class="btn" onClick={create}>+ Rando</button></div>
-    <div class="list">{hikes.map(h => <button class="btn" onClick={() => setOpen(h.id)}><b>{h.name}</b> <span class="muted">{new Date(h.date).toLocaleDateString('fr-FR')}</span></button>)}</div>
+    <div class="list">{hikes.map(h => <button class="btn row" style={{ display: 'flex' }} onClick={() => setOpen(h.id)}><span style={{ width: '32px', height: '32px' }}><Icon id={h.icon ?? 'montagne'} /></span><b>{h.name}</b> <span class="muted">{new Date(h.date).toLocaleDateString('fr-FR')}</span></button>)}</div>
     {!hikes.length && <p class="muted">Une rando = une date, un lieu, un sac, des notes et une trace GPX facultative.</p>}
   </div>
 }
@@ -41,7 +42,8 @@ function HikeEdit({ hike, onBack, showOnMap }: { hike: Hike; onBack: () => void;
     <div class="panel">
       <div class="row"><button class="btn" onClick={onBack}>← Randos</button><span class="grow" />
         <button class="btn danger" onClick={async () => { if (confirm(`Supprimer « ${hike.name} » ?`)) { await db.hikes.delete(hike.id); onBack() } }}>Suppr.</button></div>
-      <label class="f">Nom<input defaultValue={hike.name} onChange={e => up({ name: e.currentTarget.value })} /></label>
+      <div class="row"><IconField value={hike.icon} fallback="montagne" onPick={icon => up({ icon })} />
+        <label class="f grow">Nom<input defaultValue={hike.name} onChange={e => up({ name: e.currentTarget.value })} /></label></div>
       <label class="f">Date<input type="date" value={hike.date} onChange={e => up({ date: e.currentTarget.value })} /></label>
       <label class="f">Sac<select value={hike.packId ?? ''} onChange={e => up({ packId: e.currentTarget.value || undefined })}>
         <option value="">—</option>{packs.map(p => <option value={p.id}>{p.name}</option>)}</select></label>
