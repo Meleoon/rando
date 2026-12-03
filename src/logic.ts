@@ -293,3 +293,26 @@ export function sortTypes(ts: PoiType[]) {
   const rank = (t: PoiType) => t.id === OTHER_TYPE ? 1e9 : (DEFAULT_POI_TYPES.findIndex(d => d.id === t.id) + 1 || 1e6)
   return [...ts].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
 }
+
+// ---- Direction: bearings, compass smoothing, walking direction ----
+const RAD = Math.PI / 180
+/** Initial great-circle bearing from a to b, degrees clockwise from north. */
+export function bearing([lat1, lon1]: [number, number], [lat2, lon2]: [number, number]) {
+  const y = Math.sin((lon2 - lon1) * RAD) * Math.cos(lat2 * RAD)
+  const x = Math.cos(lat1 * RAD) * Math.sin(lat2 * RAD) - Math.sin(lat1 * RAD) * Math.cos(lat2 * RAD) * Math.cos((lon2 - lon1) * RAD)
+  return (Math.atan2(y, x) / RAD + 360) % 360
+}
+const CARD = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO']
+export const cardinal = (deg: number) => CARD[Math.round(((deg % 360) + 360) % 360 / 45) % 8]
+export const fmtCap = (deg: number) => `${String(Math.round(((deg % 360) + 360) % 360) % 360).padStart(3, '0')}° ${cardinal(deg)}`
+/** Low-pass filter on angles that handles the 359° → 0° wrap. */
+export function smoothAngle(prev: number | undefined, next: number, k = 0.3) {
+  if (prev == null) return next
+  const d = ((next - prev + 540) % 360) - 180
+  return (prev + k * d + 360) % 360
+}
+/** Walking direction: bearing from the latest fix at least `min` m behind the last one (GPS heading is too noisy on foot). */
+export function course(fixes: [number, number][], min = 30): number | undefined {
+  const last = fixes.at(-1)
+  if (last) for (let i = fixes.length - 2; i >= 0; i--) if (distance(fixes[i], last) >= min) return bearing(fixes[i], last)
+}

@@ -4,6 +4,8 @@ import { distance, fmtDist, OTHER_TYPE, parseWaypoints, planImport, safeColor, t
 import { Icon, IconField } from './IconPicker.tsx'
 import { Sun, today } from './Sun.tsx'
 import { shrink } from './ItemForm.tsx'
+import { CapLine } from './Direction.tsx'
+import { useCompass } from './compass.ts'
 
 const FALLBACK: PoiType = { id: OTHER_TYPE, name: 'Autre', color: '#777777', icon: 'epingle' }
 export const typeOf = (types: PoiType[], id: string) => types.find(t => t.id === id) ?? types.find(t => t.id === OTHER_TYPE) ?? FALLBACK
@@ -13,9 +15,10 @@ const SWATCHES = ['#c62828', '#e65c00', '#b8860b', '#2e8b3a', '#1e6fd9', '#7b3fb
 export const PoiBadge = ({ type, size = 48 }: { type: PoiType; size?: number }) =>
   <span class="poi" style={{ '--c': safeColor(type.color), width: size + 'px', height: size + 'px' } as any}><Icon id={type.icon} /></span>
 
-type Ctx = { types: PoiType[]; hikes: Hike[]; pos?: [number, number] }
+type Ctx = { types: PoiType[]; hikes: Hike[]; pos?: [number, number]; acc?: number }
 
-export function PoiSheet({ poi, types, hikes, pos, onClose, onMove, onCenter }: Ctx & { poi: Poi; onClose: () => void; onMove: () => void; onCenter: () => void }) {
+export function PoiSheet({ poi, types, hikes, pos, acc, onClose, onMove, onCenter, onMeasure }: Ctx & { poi: Poi; onClose: () => void; onMove: () => void; onCenter: () => void; onMeasure: () => void }) {
+  const compass = useCompass()
   const t = typeOf(types, poi.typeId)
   const up = (p: Partial<Poi>) => db.pois.update(poi.id, p)
   const [photoUrl, setPhotoUrl] = useState<string>()
@@ -31,14 +34,16 @@ export function PoiSheet({ poi, types, hikes, pos, onClose, onMove, onCenter }: 
       <PoiBadge type={t} />
       <label class="f grow">Nom<input defaultValue={poi.name} placeholder={t.name} onInput={e => up({ name: e.currentTarget.value })} /></label>
     </div>
-    <p style={{ margin: '4px 0' }}>{poi.lat.toFixed(5)}, {poi.lon.toFixed(5)}{poi.ele != null && ` · ${poi.ele} m`}
-      {pos && <> · <b>à {fmtDist(distance(pos, [poi.lat, poi.lon]))}</b> de toi</>}</p>
+    <p class="dist">{pos ? <>Depuis toi : <CapLine from={pos} to={[poi.lat, poi.lon]} acc={acc} heading={compass.heading} /></>
+      : <span class="muted">Distance : en attente de ta position GPS…</span>}</p>
+    <p style={{ margin: '4px 0' }}>{poi.lat.toFixed(5)}, {poi.lon.toFixed(5)}{poi.ele != null && ` · ${poi.ele} m`}</p>
     <Sun date={poi.date} lat={poi.lat} lon={poi.lon} />
 
     <div class="row" style={{ margin: '8px 0' }}>
       <button class="btn grow" onClick={onCenter}>🎯 Centrer</button>
       <button class="btn grow" onClick={onMove}>✋ Déplacer</button>
       {pos && <button class="btn grow" onClick={() => up({ lat: pos[0], lon: pos[1] })}>📍 À ma position</button>}
+      <button class="btn grow" onClick={onMeasure}>📏 Vers un autre point</button>
     </div>
 
     <h3 style={{ margin: '8px 0 4px' }}>Type</h3>
@@ -94,6 +99,7 @@ export function PoiList({ pois, types, hikes, pos, onOpen, onClose }: Ctx & { po
 
   return <div class="modal"><div class="panel">
     <div class="row"><h2 class="grow">Points ({shown.length})</h2><button class="btn" onClick={onClose}>Fermer</button></div>
+    {pos && <p class="muted" style={{ margin: '0 0 4px' }}>Distances à vol d'oiseau depuis ta position.</p>}
     <input placeholder="Rechercher (nom, note, type)…" value={q} onInput={e => setQ(e.currentTarget.value)} />
     <div class="row" style={{ marginTop: '6px' }}>
       <select class="grow" style={{ width: 'auto' }} value={typeId} onChange={e => setTypeId(e.currentTarget.value)}>

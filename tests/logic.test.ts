@@ -147,3 +147,19 @@ test('POI types display order', () => {
   const ids = sortTypes([...DEFAULT_POI_TYPES].reverse().concat(mine)).map(t => t.id)
   assert.deepEqual(ids, [...DEFAULT_POI_TYPES.slice(0, -1).map(t => t.id), 'x', OTHER_TYPE])
 })
+
+test('bearing, cap and walking direction', async () => {
+  const { bearing, cardinal, fmtCap, smoothAngle, course } = await import('../src/logic.ts')
+  const a: [number, number] = [45, 6]
+  assert.ok(Math.abs(bearing(a, [45.01, 6])) < 0.01)            // north
+  assert.ok(Math.abs(bearing(a, [45, 6.01]) - 90) < 0.1)        // east
+  assert.ok(Math.abs(bearing(a, [44.99, 6]) - 180) < 0.01)      // south
+  assert.ok(Math.abs(bearing(a, [45, 5.99]) - 270) < 0.1)       // west
+  assert.equal(cardinal(359), 'N'); assert.equal(cardinal(44), 'NE'); assert.equal(cardinal(225), 'SO')
+  assert.equal(fmtCap(5.4), '005° N'); assert.equal(fmtCap(359.7), '000° N'); assert.equal(fmtCap(-90), '270° O')
+  assert.equal(smoothAngle(undefined, 10), 10)
+  const s = smoothAngle(350, 10, 0.5); assert.ok(s < 1 || s > 359)  // wraps through north, not through south
+  assert.equal(course([[45, 6]]), undefined)
+  assert.equal(course([[45, 6], [45.0001, 6]]), undefined)         // 11 m: not enough to know the direction
+  const c = course([[45.001, 6.001], [45.0001, 6], [45.0005, 6]])!; assert.ok(c < 5 || c > 355)
+})

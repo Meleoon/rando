@@ -7,6 +7,16 @@ import { OTHER_TYPE, parseGPX, safeColor, sortTypes, tilesFor } from './logic.ts
 import { Sun, today } from './Sun.tsx'
 import { iconSvg } from './icons.ts'
 import { PoiList, PoiSheet, typeOf } from './Poi.tsx'
+import { useGps, type Gps } from './gps.ts'
+import { autoStartCompass, onCompass, startCompass, stopCompass, useCompass, type Compass } from './compass.ts'
+import { CapLine } from './Direction.tsx'
+
+// My position: square dot + view cone (compass) or arrow (walking direction): two shapes, not just two colours.
+const ME_HTML = `<div class="me"><div class="dir">
+<svg class="cone" viewBox="0 0 24 24" shape-rendering="crispEdges"><path d="M12 12 6 0h12z" fill="#1a73e899" stroke="#0b3d91" stroke-width=".6"/></svg>
+<svg class="walk" viewBox="0 0 24 24" shape-rendering="crispEdges"><path d="M12 1l5 6-5-2-5 2z" fill="#1a73e8" stroke="#fff" stroke-width=".8"/></svg>
+</div><div class="dot"></div></div>`
+type Measure = { from: string; to: [number, number]; toName?: string }
 
 const IGN = 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}'
 const ZMIN = 8, ZMAX = 16 // z16 is enough to read trails; deeper zooms upscale z16 tiles
@@ -30,8 +40,20 @@ class OfflineIGN extends L.TileLayer {
 export function MapView({ hikeId }: { hikeId?: string }) {
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map>(undefined)
-  const me = useRef<L.CircleMarker | undefined>(undefined)
-  const [pos, setPos] = useState<[number, number]>()
+  const me = useRef<L.Marker | undefined>(undefined)
+  const accCircle = useRef<L.Circle | undefined>(undefined)
+  const fitted = useRef(false)
+  const gps = useGps()
+  const pos: [number, number] | undefined = gps.fix && [gps.fix.lat, gps.fix.lon]
+  const gpsNow = useRef<Gps>(gps); gpsNow.current = gps
+  const compassNow = useRef<Compass>(undefined)
+  const compass = useCompass()
+  const [target, setTarget] = useState<string | null>(null)
+  const [measuring, setMeasuring] = useState<string | null>(null)
+  const measuringRef = useRef<string | null>(null)
+  measuringRef.current = measuring
+  const [measure, setMeasure] = useState<Measure | null>(null)
+  const [wake, setWake] = useState(localStorage.getItem('wake') === 'on')
   const [center, setCenter] = useState<[number, number]>([45.9, 6.1])
   const [date, setDate] = useState(today())
   const [busy, setBusy] = useState('')
@@ -42,7 +64,6 @@ export function MapView({ hikeId }: { hikeId?: string }) {
   const types = useLive(() => db.poiTypes.toArray().then(sortTypes)) ?? []
   const hikes = useLive(() => db.hikes.orderBy('date').reverse().toArray()) ?? []
   const cluster = useRef<MarkerClusterGroup>(undefined)
-  const alt = useRef<number>(undefined) // last GPS altitude, if the phone gives one
   const [openPoi, setOpenPoi] = useState<string | null>(null)
   const [showList, setShowList] = useState(false)
   const [moving, setMoving] = useState<string | null>(null)
@@ -52,6 +73,7 @@ export function MapView({ hikeId }: { hikeId?: string }) {
 
   useEffect(() => {
     const saved = JSON.parse(localStorage.getItem('view') ?? 'null')
+    fitted.current = !!saved
     const m = L.map(el.current!, { zoomControl: true }).setView(saved?.c ?? [45.9, 6.1], saved?.z ?? 12)
     new OfflineIGN(IGN, { maxNativeZoom: ZMAX, maxZoom: 18, minZoom: 5, attribution: '© IGN – Plan IGN v2' }).addTo(m)
     const save = () => { const c = m.getCenter(); setCenter([c.lat, c.lng]); localStorage.setItem('view', JSON.stringify({ c: [c.lat, c.lng], z: m.getZoom() })) }
@@ -64,28 +86,17 @@ export function MapView({ hikeId }: { hikeId?: string }) {
     })
     m.addLayer(cluster.current as any) // plugin types target Leaflet 2; runtime supports 1.9
     // Long press (contextmenu on touch screens) adds a point; in move mode a tap places the point.
-    m.on('contextmenu', e => { if (!movingRef.current) addPoi(e.latlng.lat, e.latlng.lng) })
+    m.on('contextmenu', e => { if (!movingRef.current && !measuringRef.current) addPoi(e.latlng.lat, e.latlng.lng) })
     m.on('click', e => {
+      if (measuringRef.current) { setMeasure({ from: measuringRef.current, to: [e.latlng.lat, e.latlng.lng] }); setMeasuring(null); return }
       if (!movingRef.current) return
       db.pois.update(movingRef.current, { lat: e.latlng.lat, lon: e.latlng.lng, ele: undefined })
       setOpenPoi(movingRef.current); setMoving(null)
     })
 
-    let first = true
-    const watch = navigator.geolocation.watchPosition(p => {
-      const ll: [number, number] = [p.coords.latitude, p.coords.longitude]
-      setPos(ll); alt.current = p.coords.altitude ?? undefined
-      me.current ??= L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 }).addTo(m)
-      me.current.setLatLng(ll)
-      if (first && !saved) m.setView(ll, 14)
-      first = false
-    }, () => {}, { enableHighAccuracy: true })
-
-    // Keep the screen on while the map is open (GPS stops when the screen sleeps in a web app).
-    let lock: WakeLockSentinel | undefined
-    const wake = () => navigator.wakeLock?.request('screen').then(l => { lock = l }).catch(() => {})
-    wake(); document.addEventListener('visibilitychange', wake)
-    return () => { navigator.geolocation.clearWatch(watch); lock?.release(); document.removeEventListener('visibilitychange', wake); m.remove(); me.current = undefined }
+    autoStartCompass()
+    const off = onCompass(c => { compassNow.current = c; drawDir() })
+    return () => { off(); m.remove(); me.current = undefined; accCircle.current = undefined }
   }, [])
 
   useEffect(() => {
@@ -96,16 +107,67 @@ export function MapView({ hikeId }: { hikeId?: string }) {
       const t = typeOf(types, p.typeId)
       const html = `<div class="poi" style="--c:${safeColor(t.color)}"><span class="ic">${iconSvg(t.icon)}</span></div>`
       return L.marker([p.lat, p.lon], { icon: L.divIcon({ html, className: '', iconSize: [48, 48], iconAnchor: [24, 24] }), title: p.name || t.name, alt: t.name })
-        .on('click', () => { if (!movingRef.current) setOpenPoi(p.id) })
+        .on('click', () => {
+          if (measuringRef.current) { setMeasure({ from: measuringRef.current, to: [p.lat, p.lon], toName: p.name || t.name }); setMeasuring(null) }
+          else if (!movingRef.current) open(p.id)
+        })
     }))
   }, [pois, types])
+
+  // Keep the screen on only when asked: the GPS stops when the screen sleeps in a web app, but the screen eats the battery.
+  useEffect(() => {
+    localStorage.setItem('wake', wake ? 'on' : 'off')
+    if (!wake) return
+    let lock: WakeLockSentinel | undefined, alive = true
+    const req = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').then(l => { if (alive) lock = l; else l.release() }).catch(() => {}) }
+    req(); document.addEventListener('visibilitychange', req)
+    return () => { alive = false; lock?.release(); document.removeEventListener('visibilitychange', req) }
+  }, [wake])
+
+  // Direction drawn straight in the DOM: compass events come ~60 times per second.
+  function drawDir() {
+    const d = me.current?.getElement()?.querySelector<HTMLElement>('.dir')
+    if (!d) return
+    const c = compassNow.current, h = c?.heading ?? gpsNow.current.course
+    d.className = 'dir' + (h == null ? '' : c?.heading != null ? ' cone' + (c.acc == null || c.acc > 20 ? ' wide' : '') : ' walk')
+    if (h != null) d.style.transform = `rotate(${h}deg)`
+  }
+  useEffect(() => {
+    const m = map.current, f = gps.fix
+    if (!m || !f) return
+    const ll: [number, number] = [f.lat, f.lon]
+    if (!me.current) {
+      accCircle.current = L.circle(ll, { radius: f.acc, color: '#1a73e8', weight: 2, fillOpacity: 0.08, interactive: false }).addTo(m)
+      me.current = L.marker(ll, { icon: L.divIcon({ html: ME_HTML, className: '', iconSize: [96, 96], iconAnchor: [48, 48] }), interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(m)
+    }
+    me.current.setLatLng(ll); accCircle.current!.setLatLng(ll).setRadius(f.acc)
+    if (!fitted.current) { m.setView(ll, 14); fitted.current = true }
+    drawDir()
+  }, [gps.fix])
+
+  const open = (id: string) => { setOpenPoi(id); setTarget(id) }
+  const tgt = pois.find(p => p.id === target)
+  const mFrom = measure ? pois.find(p => p.id === measure.from) : undefined
+  // Dashed lines: me -> target point, and the two-point measure.
+  useEffect(() => {
+    const m = map.current
+    if (!m || !pos || !tgt) return
+    const l = L.polyline([pos, [tgt.lat, tgt.lon]], { color: '#1e1e1e', weight: 3, dashArray: '6 8', interactive: false }).addTo(m)
+    return () => { l.remove() }
+  }, [gps.fix, tgt?.lat, tgt?.lon])
+  useEffect(() => {
+    const m = map.current
+    if (!m || !measure || !mFrom) return
+    const l = L.polyline([[mFrom.lat, mFrom.lon], measure.to], { color: '#7b3fb0', weight: 4, dashArray: '2 8', interactive: false }).addTo(m)
+    return () => { l.remove() }
+  }, [measure, mFrom?.lat, mFrom?.lon])
 
   async function addPoi(lat: number, lon: number, ele?: number) {
     const last = localStorage.getItem('poiType')
     const typeId = last && await db.poiTypes.get(last) ? last : (await db.poiTypes.get('bivouac') ? 'bivouac' : OTHER_TYPE)
     const id = uid()
     await db.pois.add({ id, name: '', typeId, lat, lon, ele: ele == null ? undefined : Math.round(ele), note: '', date: today(), hikeId })
-    setOpenPoi(id)
+    open(id)
   }
   const goTo = (lat: number, lon: number) => map.current?.setView([lat, lon], Math.max(15, map.current.getZoom()))
   const toggleBar = () => { localStorage.setItem('mapbar', bar ? 'closed' : 'open'); setBar(!bar) }
@@ -156,11 +218,28 @@ export function MapView({ hikeId }: { hikeId?: string }) {
     <div id="map" ref={el} />
     {moving && <div class="banner">Touche la carte à la nouvelle place du point.
       <button class="btn" onClick={() => { setOpenPoi(moving); setMoving(null) }}>Annuler</button></div>}
-    {poi && !moving && <PoiSheet key={poi.id} poi={poi} types={types} hikes={hikes} pos={pos}
+    {measuring && <div class="banner">Touche un autre point, ou un endroit de la carte.
+      <button class="btn" onClick={() => { setOpenPoi(measuring); setMeasuring(null) }}>Annuler</button></div>}
+    {poi && !moving && <PoiSheet key={poi.id} poi={poi} types={types} hikes={hikes} pos={pos} acc={gps.fix?.acc}
       onClose={() => setOpenPoi(null)} onMove={() => { setMoving(poi.id); setOpenPoi(null) }}
+      onMeasure={() => { setMeasuring(poi.id); setMeasure(null); setOpenPoi(null) }}
       onCenter={() => { goTo(poi.lat, poi.lon); setOpenPoi(null) }} />}
     {showList && <PoiList pois={pois} types={types} hikes={hikes} pos={pos} onClose={() => setShowList(false)}
-      onOpen={p => { goTo(p.lat, p.lon); setShowList(false); setOpenPoi(p.id) }} />}
+      onOpen={p => { goTo(p.lat, p.lon); setShowList(false); open(p.id) }} />}
+    {!moving && !measuring && <div class="gpsbar">
+      {compass.msg && <div class="tip">{compass.msg}</div>}
+      {measure && mFrom && <div class="tip card"><span class="grow">📏 <b>{mFrom.name || typeOf(types, mFrom.typeId).name}</b> → <b>{measure.toName ?? 'endroit touché'}</b><br />
+        <CapLine from={[mFrom.lat, mFrom.lon]} to={measure.to} /></span>
+        <button class="btn" aria-label="Effacer la mesure" onClick={() => setMeasure(null)}>✕</button></div>}
+      {tgt && <div class="tip card"><span class="grow">🎯 <b>{tgt.name || typeOf(types, tgt.typeId).name}</b><br />
+        {pos ? <CapLine from={pos} to={[tgt.lat, tgt.lon]} acc={gps.fix?.acc} heading={compass.heading} /> : 'Distance : en attente du GPS…'}</span>
+        <button class="btn" aria-label="Ne plus viser ce point" onClick={() => setTarget(null)}>✕</button></div>}
+      <div class="row">
+        <button class={'btn big' + (compass.on ? ' on' : '')} aria-pressed={compass.on} aria-label={compass.on ? 'Couper la boussole' : 'Activer la boussole'}
+          onClick={() => compass.on ? stopCompass() : startCompass()}>🧭</button>
+        <GpsChip gps={gps} />
+      </div>
+    </div>}
     <div class="mapbar">
       {!bar ? <button class="btn" onClick={toggleBar}>▾ Outils</button> : <div class="tip">
         <Sun date={date} lat={lat} lon={lon} />
@@ -169,7 +248,7 @@ export function MapView({ hikeId }: { hikeId?: string }) {
           <span class="muted" style={{ color: '#ccc' }}>{pos ? 'à ma position' : 'au centre de la carte'}</span>
         </div>
         <div class="row" style={{ marginTop: '4px' }}>
-          <button class="btn" disabled={!pos} onClick={() => pos && addPoi(pos[0], pos[1], alt.current)}>＋ Point ici</button>
+          <button class="btn" disabled={!pos} onClick={() => pos && addPoi(pos[0], pos[1], gps.fix?.alt)}>＋ Point ici</button>
           <button class="btn" onClick={() => setShowList(true)}>📌 Points ({pois.length})</button>
           <button class="btn" aria-label="Réduire la barre" onClick={toggleBar}>▴</button>
         </div>
@@ -177,6 +256,7 @@ export function MapView({ hikeId }: { hikeId?: string }) {
           {pos && <button class="btn" onClick={() => map.current?.setView(pos, Math.max(14, map.current.getZoom()))}>📍</button>}
           <button class="btn" disabled={!!busy} onClick={downloadZone}>{busy || '⬇ Zone'}</button>
           <button class="btn" onClick={() => setShowZones(!showZones)}>Zones ({zones.length})</button>
+          {'wakeLock' in navigator && <button class="btn" aria-pressed={wake} onClick={() => setWake(!wake)}>{wake ? '🔆 Écran allumé' : '🔅 Veille'}</button>}
         </div>
         {showZones && <div class="list" style={{ marginTop: '6px' }}>
           {zones.map(z => <div class="row">
@@ -189,4 +269,15 @@ export function MapView({ hikeId }: { hikeId?: string }) {
       </div>}
     </div>
   </div>
+}
+
+// GPS state in words (not only colour): refused, searching, accuracy, low battery.
+function GpsChip({ gps }: { gps: Gps }) {
+  const f = gps.fix, low = gps.battery != null && gps.battery < 0.2
+  const [q, text] = gps.error ? ['bad', '⛔ ' + gps.error]
+    : !f ? ['mid', '📡 Recherche du GPS…']
+    : f.acc <= 15 ? ['good', `📡 ±${Math.round(f.acc)} m`]
+    : f.acc <= 50 ? ['mid', `📡 ±${Math.round(f.acc)} m · précision moyenne`]
+    : ['bad', `📡 ±${Math.round(f.acc)} m · précision mauvaise`]
+  return <span class={'chip ' + q} role="status">{text}{low && ` · 🔋 ${Math.round(gps.battery! * 100)} % : batterie faible`}</span>
 }
