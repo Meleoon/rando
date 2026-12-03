@@ -32,7 +32,7 @@ function HikeEdit({ hike, onBack, showOnMap }: { hike: Hike; onBack: () => void;
   const importGpx = async (file?: File) => {
     if (!file) return
     const gpx = await file.text(), pts = parseGPX(gpx)
-    if (!pts.length) return alert('Aucun point trouvé dans ce fichier GPX')
+    if (!pts.length) return alert('Aucune trace dans ce fichier GPX. Pour importer des points, utilise Carte → 📌 Points → ⬆ GPX.')
     await up({ gpx, lat: pts[0][0], lon: pts[0][1] })
   }
   const here = () => navigator.geolocation.getCurrentPosition(

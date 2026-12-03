@@ -6,7 +6,7 @@ import { Scanner } from './Scanner.tsx'
 import { IconField } from './IconPicker.tsx'
 
 // Shrink photos to 800 px JPEG so hundreds of items stay small on the phone.
-async function shrink(file: File): Promise<Blob> {
+export async function shrink(file: File): Promise<Blob> {
   const img = await createImageBitmap(file)
   const s = Math.min(1, 800 / Math.max(img.width, img.height))
   const c = document.createElement('canvas')

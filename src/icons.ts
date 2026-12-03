@@ -85,6 +85,13 @@ const BASE: Record<string, string[]> = {
   pluie: ['............', '....kkk.....', '...kxxxkk...', '.kkxxxxxxk..', 'kxxxxxxxxxk.', 'kxxxxxxxxxxk', '.kkkkkkkkkk.', '..b..b..b...', '.b..b..b....', '..b..b..b...', '.b..b..b....', '............'],
   feu: ['............', '.....a......', '....aa.a....', '...aafaa....', '...affaa....', '..aafefaa...', '..affeefa...', '..afeeefa...', '.nnafeefann.', '..nnnnnnnn..', '.nn..nn..nn.', '............'],
   lac: ['............', '............', '............', '............', '..bb....bb..', '.b..b..b..b.', 'b....bb....b', '............', '..bb....bb..', '.b..b..b..b.', 'b....bb....b', '............'],
+  // --- repères (points sur la carte) ---
+  goutte: ['.....kk.....', '....kwwk....', '....kwwk....', '...kwwwwk...', '..kwwwwwwk..', '.kwWwwwwwwk.', '.kwWwwwwwwk.', '.kwWwwwwwwk.', '.kwwwwwwwwk.', '..kwwwwwwk..', '...kkkkkk...', '............'],
+  cabane: ['............', '.....kk.....', '....krrk....', '...krrrrk...', '..krrrrrrk..', '.krrrrrrrrk.', 'kkkkkkkkkkkk', '.kNNNNNNNNk.', '.kNWWNNddNk.', '.kNWWNNddNk.', '.kNNNNNddNk.', 'kkkkkkkkkkkk'],
+  danger: ['.....kk.....', '....kook....', '....kook....', '...kokkok...', '...kokkok...', '..kookkook..', '..kookkook..', '.kooooooook.', '.koookkoook.', 'kooooooooook', 'kkkkkkkkkkkk', '............'],
+  damier: ['kkkkkkkkkkkk', 'kxxddxxddxxk', 'kxxddxxddxxk', 'kddxxddxxddk', 'kddxxddxxddk', 'kxxddxxddxxk', 'kxxddxxddxxk', 'kkkkkkkkkkkk', 'k...........', 'k...........', 'k...........', 'kk..........'],
+  parking: ['............', '.kkkkkkkkkk.', '.kbbbbbbbbk.', '.kbxxxxxbbk.', '.kbxxbbxxbk.', '.kbxxbbxxbk.', '.kbxxxxxbbk.', '.kbxxbbbbbk.', '.kbxxbbbbbk.', '.kbbbbbbbbk.', '.kkkkkkkkkk.', '............'],
+  epingle: ['....kkkk....', '...kaAaak...', '..kaAaaaak..', '..kaaaaaak..', '..kaaaaaak..', '...kaaaak...', '....kaak....', '.....kk.....', '.....mm.....', '.....mm.....', '.....mm.....', '......m.....'],
   livre: ['............', '.kkkkkkkkk..', '.kaaaaaaak..', '.kaxxxxxak..', '.kaaaaaaak..', '.kaaaaaaak..', '.kaaaaaaak..', '.kaaaaaaak..', '.kaaaaaaak..', '.kaaaaaaakk.', '.kxxxxxxxxk.', '..kkkkkkkk..'],
 }
 
@@ -112,6 +119,7 @@ export const ICON_GROUPS: [string, [string, string][]][] = [
   ['Orientation', [['divers', 'Boussole'], ['carte', 'Carte'], ['batons', 'Bâtons'], ['jumelles', 'Jumelles'], ['panneau', 'Panneau']]],
   ['Hygiène & secours', [['soin', 'Trousse de secours'], ['pilule', 'Médicament'], ['cremeSolaire', 'Crème solaire'], ['brosseDents', 'Brosse à dents'], ['papierToilette', 'Papier toilette'], ['truelle', 'Truelle']]],
   ['Montagne & sécurité', [['corde', 'Corde'], ['mousqueton', 'Mousqueton'], ['crampons', 'Crampons'], ['piolet', 'Piolet'], ['raquettes', 'Raquettes'], ['parapluie', 'Parapluie']]],
+  ['Repères', [['epingle', 'Épingle'], ['goutte', 'Goutte'], ['cabane', 'Cabane'], ['danger', 'Danger'], ['damier', 'Drapeau à damier'], ['parking', 'Parking']]],
   ['Nature & saisons', [['montagne', 'Montagne'], ['sommet', 'Sommet'], ['sapin', 'Sapin'], ['soleil', 'Soleil (été)'], ['lune', 'Lune (bivouac)'], ['flocon', 'Flocon (hiver)'], ['pluie', 'Pluie'], ['feu', 'Feu de camp'], ['lac', 'Lac'], ['livre', 'Livre']]],
 ]
 

@@ -58,9 +58,21 @@ textarea { min-height: 40vh; resize: vertical; }
 .tabs button { background: none; border: 0; color: #ddd; min-height: 52px; font-size: .8rem; }
 .tabs button.on { color: #ffeb6b; background: #3d3a33; }
 
-.modal { position: fixed; inset: 0; background: #000a; z-index: 80; overflow: auto; padding: 8px 0 40px; }
+.modal { position: fixed; inset: 0; background: #000a; z-index: 1100; /* above Leaflet panes and controls (≤ 1000) */ overflow: auto; padding: 8px 0 40px; }
 .list > * { display: block; width: 100%; text-align: left; margin-bottom: 4px; }
 
 #map { height: calc(100dvh - 52px); }
 .mapbar { position: absolute; top: 8px; left: 56px; right: 8px; z-index: 500; }
 .mapbar .tip { margin: 0; }
+
+/* Map points: pictogram on a light tile, framed by the type colour (the pictogram alone identifies the type) */
+.poi { display: grid; place-items: center; width: 48px; height: 48px; padding: 3px; background: #f3f1ea; border: 5px solid var(--c, #777); box-shadow: 2px 2px 0 #000; flex: 0 0 auto; }
+.poi.cluster { width: 52px; height: 52px; background: #ffeb6b; border-color: #1e1e1e; font: 700 20px 'Pixelify Sans', monospace; color: #1e1e1e; }
+.typegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.typebtn { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 92px; padding: 6px 4px; background: #a9a499; border: 3px solid; border-color: var(--light) var(--dark) var(--dark) var(--light); font-size: .85rem; line-height: 1.1; }
+.typebtn.on { outline: 4px solid var(--ink); outline-offset: -2px; background: #ffeb6b; }
+.poirow { display: flex !important; align-items: center; gap: 10px; }
+.swatch { width: 44px; height: 44px; border: 3px solid var(--ink); }
+.swatch.on { outline: 4px solid #fff; outline-offset: -8px; }
+.banner { position: fixed; left: 8px; right: 8px; bottom: 60px; z-index: 1050; background: #1d1a2b; color: #ffeb6b; border: 3px solid #4a2f8a; padding: 10px; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.banner .btn { color: var(--ink); }

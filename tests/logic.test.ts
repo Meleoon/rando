@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseCSV, parseLighterPack, totals, tilesFor, parseGPX, lon2x, lat2y, normBarcode, validBarcode, parseWeight, fromOPF, fromUPC, type Item } from '../src/logic.ts'
+import { parseCSV, parseLighterPack, totals, tilesFor, parseGPX, lon2x, lat2y, normBarcode, validBarcode, parseWeight, fromOPF, fromUPC, distance, fmtDist, parseWaypoints, toGPX, planImport, safeColor, sortTypes, DEFAULT_POI_TYPES, OTHER_TYPE, type Item, type Poi } from '../src/logic.ts'
 import { ICONS, ICON_GROUPS, PALETTE } from '../src/icons.ts'
 
 test('CSV: quotes, escaped quotes, CRLF, semicolons', () => {
@@ -90,4 +90,60 @@ test('built-in catalogue entries are valid', async () => {
     assert.equal(typeof e.weight, 'number')
   }
   assert.equal(new Set(cat.map((e: { barcode: string }) => e.barcode)).size, cat.length, 'duplicate barcode')
+})
+
+test('GPX track ignores waypoints; single quotes accepted', () => {
+  assert.deepEqual(parseGPX(`<gpx><wpt lat="1" lon="2"/><trk><trkseg><trkpt lat='45.1' lon='6.2'/></trkseg></trk></gpx>`), [[45.1, 6.2]])
+})
+
+test('distance', () => {
+  const d = distance([45.8326, 6.8652], [45.9237, 6.8694]) // Mont Blanc -> Chamonix ≈ 10.1 km
+  assert.ok(Math.abs(d - 10140) < 150, String(d))
+  assert.equal(fmtDist(850.4), '850 m'); assert.equal(fmtDist(12345), '12,3 km')
+})
+
+test('POI GPX round trip (escaping, types, elevation, date)', () => {
+  const pois: Poi[] = [
+    { id: '1', name: 'Lac <bleu> & "calme"', typeId: 'bivouac', lat: 45.123456, lon: 6.654321, ele: 2104, note: "l'eau\nest froide", date: '2026-08-14' },
+    { id: '2', name: '', typeId: 'inconnu', lat: -1.5, lon: -70.25, note: '', date: '2026-08-15' },
+  ]
+  const back = parseWaypoints(toGPX(pois, DEFAULT_POI_TYPES))
+  assert.equal(back.length, 2)
+  assert.deepEqual(back[0], { name: 'Lac <bleu> & "calme"', lat: 45.123456, lon: 6.654321, ele: 2104, date: '2026-08-14', note: "l'eau\nest froide", type: 'Bivouac' })
+  assert.equal(back[1].name, 'Autre'); assert.equal(back[1].type, 'Autre'); assert.equal(back[1].ele, undefined)
+  assert.ok(DEFAULT_POI_TYPES.some(t => t.id === OTHER_TYPE))
+})
+
+test('waypoints from other apps: CDATA, entities, self-closing, bad coords', () => {
+  const w = parseWaypoints(`<gpx><wpt lon="6.1" lat="45.2"><name><![CDATA[Source & co]]></name><sym>Water Source</sym><cmt>&#233;t&#xE9;</cmt></wpt><wpt lat="45" lon="6"/><wpt lat="999" lon="6"><name>x</name></wpt></gpx>`)
+  assert.equal(w.length, 2)
+  assert.deepEqual(w[0], { name: 'Source & co', lat: 45.2, lon: 6.1, ele: undefined, date: undefined, note: 'été', type: 'Water Source' })
+})
+
+test('GPX import plan: type matching, new types, duplicates', () => {
+  let n = 0
+  const existing: Poi[] = [{ id: 'e', name: 'Déjà là', typeId: 'eau', lat: 45, lon: 6, note: '', date: '2026-01-01' }]
+  const r = planImport([
+    { name: 'Même endroit', lat: 45.00001, lon: 6, note: '', type: "Point d'eau" },
+    { name: 'Bivouac du lac', lat: 45.1, lon: 6.1, note: '', type: 'bivouac' },
+    { name: 'Photo', lat: 45.2, lon: 6.2, note: '', type: 'Point photo', date: '2026-07-01' },
+    { name: 'Photo 2', lat: 45.3, lon: 6.3, note: '', type: 'point PHOTO' },
+    { name: 'Sans type', lat: 45.4, lon: 6.4, note: '', type: '' },
+  ], existing, DEFAULT_POI_TYPES, () => 'id' + n++, '2026-12-03')
+  assert.equal(r.skipped, 1)
+  assert.equal(r.newTypes.length, 1); assert.equal(r.newTypes[0].name, 'Point photo')
+  assert.deepEqual(r.pois.map(p => p.typeId), ['bivouac', r.newTypes[0].id, r.newTypes[0].id, OTHER_TYPE])
+  assert.deepEqual(r.pois.map(p => p.date), ['2026-12-03', '2026-07-01', '2026-12-03', '2026-12-03'])
+})
+
+test('POI default types use existing icons; colours are sanitised', async () => {
+  const { ICONS } = await import('../src/icons.ts')
+  for (const t of DEFAULT_POI_TYPES) assert.ok(ICONS[t.icon], t.icon)
+  assert.equal(safeColor('#A1b2C3'), '#A1b2C3'); assert.equal(safeColor('red;background:url(x)'), '#777777')
+})
+
+test('POI types display order', () => {
+  const mine = { id: 'x', name: 'Point photo', color: '#d81b60', icon: 'appareilPhoto' }
+  const ids = sortTypes([...DEFAULT_POI_TYPES].reverse().concat(mine)).map(t => t.id)
+  assert.deepEqual(ids, [...DEFAULT_POI_TYPES.slice(0, -1).map(t => t.id), 'x', OTHER_TYPE])
 })

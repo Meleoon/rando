@@ -120,11 +120,14 @@ export function tilesFor(b: { w: number; s: number; e: number; n: number }, zmin
   return out
 }
 
+const attr = (tag: string, name: string) => new RegExp(`\\b${name}=["']([-\\d.]+)["']`).exec(tag)?.[1]
+
+// Track/route points only: waypoints (<wpt>) are places, not part of the line.
 export function parseGPX(xml: string): [number, number][] {
   const pts: [number, number][] = []
-  for (const m of xml.matchAll(/<(?:trkpt|rtept|wpt)\b[^>]*>/g)) {
-    const lat = /lat="([-\d.]+)"/.exec(m[0]), lon = /lon="([-\d.]+)"/.exec(m[0])
-    if (lat && lon) pts.push([+lat[1], +lon[1]])
+  for (const m of xml.matchAll(/<(?:trkpt|rtept)\b[^>]*>/g)) {
+    const lat = attr(m[0], 'lat'), lon = attr(m[0], 'lon')
+    if (lat && lon) pts.push([+lat, +lon])
   }
   return pts
 }
@@ -201,3 +204,92 @@ export function fromUPC(j: any): Found | null {
 
 // Built-in catalogue (src/catalogue.json, maintained in the git repo): an Item without id/photo.
 export type CatalogueEntry = Omit<Item, 'id' | 'photo'> & { barcode: string }
+
+// --- Points of interest ---
+
+export type PoiType = { id: string; name: string; color: string; icon: string }
+export type Poi = {
+  id: string; name: string; typeId: string; lat: number; lon: number; ele?: number /* m */
+  note: string; date: string /* YYYY-MM-DD */; photo?: Blob; hikeId?: string
+}
+export const OTHER_TYPE = 'autre' // fallback type, cannot be deleted
+export const DEFAULT_POI_TYPES: PoiType[] = [
+  { id: 'bivouac', name: 'Bivouac', color: '#2e8b3a', icon: 'abri' },
+  { id: 'objectif', name: 'Objectif / sommet', color: '#c62828', icon: 'sommet' },
+  { id: 'eau', name: "Point d'eau", color: '#1e6fd9', icon: 'goutte' },
+  { id: 'refuge', name: 'Refuge', color: '#7a4a1e', icon: 'cabane' },
+  { id: 'vue', name: 'Point de vue', color: '#7b3fb0', icon: 'jumelles' },
+  { id: 'danger', name: 'Danger', color: '#e65c00', icon: 'danger' },
+  { id: 'depart', name: 'Départ / arrivée', color: '#111111', icon: 'damier' },
+  { id: 'ravito', name: 'Ravitaillement', color: '#b8860b', icon: 'pain' },
+  { id: 'parking', name: 'Parking / accès', color: '#4a6a8a', icon: 'parking' },
+  { id: OTHER_TYPE, name: 'Autre', color: '#777777', icon: 'epingle' },
+]
+
+// Great-circle distance in metres.
+export function distance([lat1, lon1]: [number, number], [lat2, lon2]: [number, number]) {
+  const r = Math.PI / 180, dLat = (lat2 - lat1) * r, dLon = (lon2 - lon1) * r
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(dLon / 2) ** 2
+  return 2 * 6371000 * Math.asin(Math.sqrt(h))
+}
+export const fmtDist = (m: number) => m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`
+
+const XML_ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }
+const esc = (s: string) => s.replace(/[&<>"']/g, c => XML_ESC[c])
+const NAMED: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' }
+const unesc = (s: string) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+  .replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (all, e: string) =>
+    e[0] !== '#' ? NAMED[e.toLowerCase()] ?? all : String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : +e.slice(1)))
+
+export type Waypoint = { name: string; lat: number; lon: number; ele?: number; date?: string; note: string; type: string }
+
+export function parseWaypoints(xml: string): Waypoint[] {
+  const out: Waypoint[] = []
+  for (const m of xml.matchAll(/<wpt\b([^>]*?)(?:\/>|>([\s\S]*?)<\/wpt>)/g)) {
+    const lat = Number(attr(m[1], 'lat')), lon = Number(attr(m[1], 'lon')), body = m[2] ?? ''
+    if (!attr(m[1], 'lat') || !isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue
+    const tag = (t: string) => { const v = new RegExp(`<${t}\\b[^>]*>([\\s\\S]*?)</${t}>`).exec(body)?.[1]; return v == null ? '' : unesc(v).trim() }
+    const ele = parseFloat(tag('ele'))
+    out.push({
+      name: tag('name'), lat, lon, ele: isFinite(ele) ? Math.round(ele) : undefined,
+      date: /^\d{4}-\d{2}-\d{2}/.exec(tag('time'))?.[0], note: tag('desc') || tag('cmt'), type: tag('type') || tag('sym'),
+    })
+  }
+  return out
+}
+
+export function toGPX(pois: Poi[], types: PoiType[]) {
+  const typeName = (id: string) => types.find(t => t.id === id)?.name ?? 'Autre'
+  const wpts = pois.map(p => [
+    `  <wpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}">`,
+    p.ele != null ? `    <ele>${p.ele}</ele>` : '',
+    `    <time>${p.date}T12:00:00Z</time>`,
+    `    <name>${esc(p.name || typeName(p.typeId))}</name>`,
+    p.note ? `    <desc>${esc(p.note)}</desc>` : '',
+    `    <sym>${esc(typeName(p.typeId))}</sym>`,
+    `    <type>${esc(typeName(p.typeId))}</type>`,
+    '  </wpt>',
+  ].filter(Boolean).join('\n'))
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Rando" xmlns="http://www.topografix.com/GPX/1/1">\n${wpts.join('\n')}\n</gpx>\n`
+}
+
+// GPX import plan: match types by name (creating unknown ones), skip points already at the same place (< 5 m).
+export function planImport(wps: Waypoint[], existing: Poi[], types: PoiType[], newId: () => string, day: string) {
+  const all = [...types], newTypes: PoiType[] = [], pois: Poi[] = []
+  let skipped = 0
+  for (const w of wps) {
+    if ([...existing, ...pois].some(p => distance([p.lat, p.lon], [w.lat, w.lon]) < 5)) { skipped++; continue }
+    let t = w.type ? all.find(t => t.name.toLowerCase() === w.type.toLowerCase()) : undefined
+    if (!t && w.type) { t = { id: newId(), name: w.type, color: '#777777', icon: 'epingle' }; all.push(t); newTypes.push(t) }
+    pois.push({ id: newId(), name: w.name, typeId: t?.id ?? OTHER_TYPE, lat: w.lat, lon: w.lon, ele: w.ele, note: w.note, date: w.date ?? day })
+  }
+  return { pois, newTypes, skipped }
+}
+
+export const safeColor = (c: string) => /^#[\da-f]{6}$/i.test(c) ? c : '#777777' // colours end up in marker HTML
+
+// Display order: default types as listed, then the user's own (by name), "Autre" last.
+export function sortTypes(ts: PoiType[]) {
+  const rank = (t: PoiType) => t.id === OTHER_TYPE ? 1e9 : (DEFAULT_POI_TYPES.findIndex(d => d.id === t.id) + 1 || 1e6)
+  return [...ts].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
+}
