@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import L from 'leaflet'
+import L from './leafletGlobal.ts'
+import 'leaflet-rotate' // GPL-3.0: map rotation for Leaflet 1.9
 import 'leaflet/dist/leaflet.css'
 import { MarkerClusterGroup } from 'leaflet.markercluster'
 import { db, deleteZone, uid, useLive } from './db.ts'
@@ -13,9 +14,9 @@ import { CapLine } from './Direction.tsx'
 
 // My position: square dot + view cone (compass) or arrow (walking direction): two shapes, not just two colours.
 const ME_HTML = `<div class="me"><div class="dir">
-<svg class="cone" viewBox="0 0 24 24" shape-rendering="crispEdges"><path d="M12 12 6 0h12z" fill="#1a73e899" stroke="#0b3d91" stroke-width=".6"/></svg>
+<svg class="cone" viewBox="0 0 24 24" shape-rendering="crispEdges"><path d="M12 12 7 1.5h10z" fill="#1a73e8aa" stroke="#0b3d91" stroke-width=".6"/></svg>
 <svg class="walk" viewBox="0 0 24 24" shape-rendering="crispEdges"><path d="M12 1l5 6-5-2-5 2z" fill="#1a73e8" stroke="#fff" stroke-width=".8"/></svg>
-</div><div class="dot"></div></div>`
+</div><svg class="ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="none" stroke="#1e1e1e" stroke-width="1.6"/><circle cx="12" cy="12" r="10.5" fill="none" stroke="#fff" stroke-width=".8"/></svg><div class="dot"></div></div>`
 type Measure = { from: string; to: [number, number]; toName?: string }
 
 const IGN = 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}'
@@ -53,6 +54,11 @@ export function MapView({ hikeId }: { hikeId?: string }) {
   const measuringRef = useRef<string | null>(null)
   measuringRef.current = measuring
   const [measure, setMeasure] = useState<Measure | null>(null)
+  // Map turns with the view cone (needs the compass); the N button brings north back up.
+  const [rotating, setRotating] = useState(localStorage.getItem('rotate') !== 'off')
+  const rotatingRef = useRef(rotating); rotatingRef.current = rotating
+  const follow = useRef(true) // keep me centred while the map turns, until the map is dragged
+  const [bearing, setBearingUi] = useState(0)
   const [wake, setWake] = useState(localStorage.getItem('wake') === 'on')
   const [center, setCenter] = useState<[number, number]>([45.9, 6.1])
   const [date, setDate] = useState(today())
@@ -74,7 +80,7 @@ export function MapView({ hikeId }: { hikeId?: string }) {
   useEffect(() => {
     const saved = JSON.parse(localStorage.getItem('view') ?? 'null')
     fitted.current = !!saved
-    const m = L.map(el.current!, { zoomControl: true }).setView(saved?.c ?? [45.9, 6.1], saved?.z ?? 12)
+    const m = L.map(el.current!, { zoomControl: true, rotate: true, rotateControl: false, touchRotate: false, shiftKeyRotate: false, pitchDrag: false }).setView(saved?.c ?? [45.9, 6.1], saved?.z ?? 12)
     new OfflineIGN(IGN, { maxNativeZoom: ZMAX, maxZoom: 18, minZoom: 5, attribution: '© IGN – Plan IGN v2' }).addTo(m)
     const save = () => { const c = m.getCenter(); setCenter([c.lat, c.lng]); localStorage.setItem('view', JSON.stringify({ c: [c.lat, c.lng], z: m.getZoom() })) }
     m.on('moveend', save); save()
@@ -94,6 +100,8 @@ export function MapView({ hikeId }: { hikeId?: string }) {
       setOpenPoi(movingRef.current); setMoving(null)
     })
 
+    m.on('dragstart', () => { follow.current = false })
+    m.on('rotate', () => setBearingUi(Math.round(m.getBearing()) % 360))
     autoStartCompass()
     const off = onCompass(c => { compassNow.current = c; drawDir() })
     return () => { off(); m.remove(); me.current = undefined; accCircle.current = undefined }
@@ -126,11 +134,30 @@ export function MapView({ hikeId }: { hikeId?: string }) {
 
   // Direction drawn straight in the DOM: compass events come ~60 times per second.
   function drawDir() {
-    const d = me.current?.getElement()?.querySelector<HTMLElement>('.dir')
-    if (!d) return
+    const m = map.current, d = me.current?.getElement()?.querySelector<HTMLElement>('.dir')
     const c = compassNow.current, h = c?.heading ?? gpsNow.current.course
-    d.className = 'dir' + (h == null ? '' : c?.heading != null ? ' cone' + (c.acc == null || c.acc > 20 ? ' wide' : '') : ' walk')
-    if (h != null) d.style.transform = `rotate(${h}deg)`
+    // leaflet-rotate turns the map clockwise by its bearing: heading-up means bearing = -heading.
+    if (m && rotatingRef.current && c?.heading != null && Math.abs(((-c.heading - m.getBearing() + 540) % 360) - 180) >= 1) {
+      m.setBearing(-c.heading)
+      const f = gpsNow.current.fix
+      if (f && follow.current) m.panTo([f.lat, f.lon], { animate: false }) // the map turns around its centre: keep me there
+    }
+    if (!d) return
+    d.className = 'dir' + (h == null ? '' : c?.heading != null ? ' cone' : ' walk')
+    if (h != null) d.style.transform = `rotate(${h + (m?.getBearing() ?? 0)}deg)` // marker icons stay upright on a rotated map
+  }
+  const setRotate = (on: boolean) => {
+    setRotating(on); rotatingRef.current = on; localStorage.setItem('rotate', on ? 'on' : 'off')
+    const m = map.current
+    if (!m) return
+    if (on) { follow.current = true; if (pos) m.setView(pos, Math.max(15, m.getZoom())) } else m.setBearing(0)
+    drawDir()
+  }
+  // 🧭 cycles: off -> compass + turning map -> (N: north up, cone kept) -> 🧭 turns the map again -> 🧭 off.
+  const tapCompass = () => {
+    if (!compass.on) { startCompass(); setRotate(true) }
+    else if (!rotating) setRotate(true)
+    else { stopCompass(); setRotate(false) }
   }
   useEffect(() => {
     const m = map.current, f = gps.fix
@@ -142,6 +169,7 @@ export function MapView({ hikeId }: { hikeId?: string }) {
     }
     me.current.setLatLng(ll); accCircle.current!.setLatLng(ll).setRadius(f.acc)
     if (!fitted.current) { m.setView(ll, 14); fitted.current = true }
+    else if (rotatingRef.current && compassNow.current?.heading != null && follow.current) m.panTo(ll, { animate: false })
     drawDir()
   }, [gps.fix])
 
@@ -235,8 +263,11 @@ export function MapView({ hikeId }: { hikeId?: string }) {
         {pos ? <CapLine from={pos} to={[tgt.lat, tgt.lon]} acc={gps.fix?.acc} heading={compass.heading} /> : 'Distance : en attente du GPS…'}</span>
         <button class="btn" aria-label="Ne plus viser ce point" onClick={() => setTarget(null)}>✕</button></div>}
       <div class="row">
-        <button class={'btn big' + (compass.on ? ' on' : '')} aria-pressed={compass.on} aria-label={compass.on ? 'Couper la boussole' : 'Activer la boussole'}
-          onClick={() => compass.on ? stopCompass() : startCompass()}>🧭</button>
+        <button class={'btn big' + (compass.on ? ' on' : '')} aria-pressed={compass.on}
+          aria-label={!compass.on ? 'Boussole et carte qui tourne' : rotating ? 'Couper la boussole' : 'Faire tourner la carte'}
+          onClick={tapCompass}>🧭</button>
+        {bearing !== 0 && <button class="btn big north" aria-label="Remettre le nord en haut" onClick={() => setRotate(false)}>
+          <span style={{ transform: `rotate(${bearing}deg)` }}>▲<br />N</span></button>}
         <GpsChip gps={gps} />
       </div>
     </div>}

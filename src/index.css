@@ -82,7 +82,7 @@ textarea { min-height: 40vh; resize: vertical; }
 .me .dir { position: absolute; inset: 0; transition: transform .15s linear; }
 .me .dir svg { display: none; position: absolute; inset: 0; width: 100%; height: 100%; }
 .me .dir.cone .cone, .me .dir.walk .walk { display: block; }
-.me .dir.wide .cone { transform: scaleX(1.8); }
+
 .me .dot { position: absolute; left: 39px; top: 39px; width: 18px; height: 18px; background: #1a73e8; border: 3px solid #fff; box-shadow: 0 0 0 2px #1e1e1e; }
 .gpsbar { position: absolute; left: 8px; right: 8px; bottom: 22px; z-index: 500; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
 .gpsbar > * { pointer-events: auto; margin: 0; max-width: 100%; }
@@ -95,3 +95,5 @@ textarea { min-height: 40vh; resize: vertical; }
 .chip.bad { background: #ffd0cc; color: #6b0000; }
 .capline .arrow { vertical-align: middle; margin-left: 6px; transition: transform .2s; }
 .dist { margin: 6px 0; font-size: 1.15rem; }
+.me .ring { position: absolute; inset: 0; width: 100%; height: 100%; }
+.btn.north span { display: inline-block; line-height: .9; font-size: 1.1rem; color: #c62828; }

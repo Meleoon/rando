@@ -33,7 +33,7 @@ function stop() {
 // Coming back from a locked screen / another app: restart the watch, browsers may have dropped it.
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && subs.size) start() })
 
-// Battery level: only Chrome/Android exposes it (not iPhone).
+// Battery level (Chrome Android).
 ;(navigator as any).getBattery?.().then((b: any) => {
   const up = () => set({ battery: b.charging ? undefined : b.level })
   up(); b.addEventListener('levelchange', up); b.addEventListener('chargingchange', up)
