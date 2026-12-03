@@ -111,6 +111,9 @@ const BASE: Record<string, string[]> = {
   disquette: ['.kkkkkkkkkk.', '.kbmmmmmMbbk', '.kbmmmmmMbbk', '.kbbbbbbbbbk', '.kbbbbbbbbbk', '.kbxxxxxxxbk', '.kbxkkkkkxbk', '.kbxxxxxxxbk', '.kbxkkkkkxbk', '.kbxxxxxxxbk', '.kbxxxxxxxbk', '.kkkkkkkkkkk'],
   position: ['............', '.....kk.....', '.....kk.....', '...kkkkkk...', '...kxxxxk...', '.kkkxbbxkkk.', '.kkkxbbxkkk.', '...kxxxxk...', '...kkkkkk...', '.....kk.....', '.....kk.....', '............'],
   oeil: ['............', '............', '....kkkk....', '..kkxxxxkk..', '.kxxxkkxxxk.', 'kxxxkbbkxxxk', 'kxxxkbbkxxxk', '.kxxxkkxxxk.', '..kkxxxxkk..', '....kkkk....', '............', '............'],
+  reglages: ['.....kk.....', '..k.kmmk.k..', '.kmkmmmmkmk.', '..kmmkkmmk..', '.kmmk..kmmk.', 'kmmk....kmmk', 'kmmk....kmmk', '.kmmk..kmmk.', '..kmmkkmmk..', '.kmkmmmmkmk.', '..k.kmmk.k..', '.....kk.....'],
+  son: ['............', '.....k...k..', '....kk....k.', 'kkkkmk..k..k', 'kmmmmk...k.k', 'kmmmmk.k.k.k', 'kmmmmk.k.k.k', 'kmmmmk...k.k', 'kkkkmk..k..k', '....kk....k.', '.....k...k..', '............'],
+  muet: ['............', '.....k......', '....kk......', 'kkkkmk.a...a', 'kmmmmk..a.a.', 'kmmmmk...a..', 'kmmmmk..a.a.', 'kmmmmk.a...a', 'kkkkmk......', '....kk......', '.....k......', '............'],
 }
 
 // Colour variants of existing drawings (cheap extra choice).
@@ -139,7 +142,7 @@ export const ICON_GROUPS: [string, [string, string][]][] = [
   ['Hygiène & secours', [['soin', 'Trousse de secours'], ['pilule', 'Médicament'], ['cremeSolaire', 'Crème solaire'], ['brosseDents', 'Brosse à dents'], ['papierToilette', 'Papier toilette'], ['truelle', 'Truelle']]],
   ['Montagne & sécurité', [['corde', 'Corde'], ['mousqueton', 'Mousqueton'], ['crampons', 'Crampons'], ['piolet', 'Piolet'], ['raquettes', 'Raquettes'], ['parapluie', 'Parapluie']]],
   ['Repères', [['epingle', 'Épingle'], ['goutte', 'Goutte'], ['cabane', 'Cabane'], ['danger', 'Danger'], ['damier', 'Drapeau à damier'], ['parking', 'Parking']]],
-  ['Symboles', [['cible', 'Cible'], ['trace', 'Tracé'], ['retour', 'Demi-tour'], ['position', 'Ma position'], ['nord', 'Nord'], ['regle', 'Règle'], ['oeil', 'Œil'], ['valider', 'Validé'], ['interdit', 'Interdit'], ['rec', 'Point rouge'], ['play', 'Départ'], ['pause', 'Pause'], ['stop', 'Arrêt'], ['flecheBas', 'Descente'], ['flecheHaut', 'Montée'], ['deplacer', 'Croisement'], ['palette', 'Palette'], ['disquette', 'Disquette']]],
+  ['Symboles', [['cible', 'Cible'], ['trace', 'Tracé'], ['retour', 'Demi-tour'], ['position', 'Ma position'], ['nord', 'Nord'], ['regle', 'Règle'], ['oeil', 'Œil'], ['valider', 'Validé'], ['interdit', 'Interdit'], ['rec', 'Point rouge'], ['play', 'Départ'], ['pause', 'Pause'], ['stop', 'Arrêt'], ['flecheBas', 'Descente'], ['flecheHaut', 'Montée'], ['deplacer', 'Croisement'], ['palette', 'Palette'], ['disquette', 'Disquette'], ['reglages', 'Réglages'], ['son', 'Son'], ['muet', 'Muet']]],
   ['Nature & saisons', [['montagne', 'Montagne'], ['sommet', 'Sommet'], ['sapin', 'Sapin'], ['soleil', 'Soleil (été)'], ['lune', 'Lune (bivouac)'], ['flocon', 'Flocon (hiver)'], ['pluie', 'Pluie'], ['feu', 'Feu de camp'], ['lac', 'Lac'], ['livre', 'Livre']]],
 ]
 

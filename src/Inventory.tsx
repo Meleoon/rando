@@ -72,7 +72,7 @@ export function Inventory() {
       <p class="muted">Toucher : infos · toucher 2× : modifier · appui long + glisser vers un sac (ou toucher l'objet puis le sac).</p>
     </div>
 
-    <div class="dock" style={{ bottom: '52px' }}>
+    <div class="dock" style={{ bottom: 'calc(var(--navb) / var(--ui))' }}>
       {selItem && <div class="tip">
         <Info item={selItem} />
         {selEntry && pack ? <div class="row">

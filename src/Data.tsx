@@ -2,9 +2,14 @@ import { useEffect, useState } from 'preact/hooks'
 import { Px } from './IconPicker.tsx'
 import { db, download, exportAll, importAll, uid } from './db.ts'
 import { parseLighterPack, STARTER } from './logic.ts'
+import { setSettings, useSettings } from './settings.ts'
+import { sfx } from './sfx.ts'
+
+const SIZES: [number, string][] = [[0.85, 'Petite'], [1, 'Normale'], [1.15, 'Grande'], [1.3, 'Très grande']]
 
 export function Data() {
   const [info, setInfo] = useState('')
+  const s = useSettings()
   const refresh = async () => {
     const est = await navigator.storage?.estimate?.()
     const persisted = await navigator.storage?.persisted?.()
@@ -34,6 +39,21 @@ export function Data() {
   }
 
   return <>
+    <div class="panel">
+      <h2><Px id="reglages" /> Réglages</h2>
+      <p style={{ margin: '4px 0' }}>Taille de l'interface</p>
+      <div class="row">{SIZES.map(([v, l]) => <button class={'btn' + (s.ui === v ? ' on' : '')} aria-pressed={s.ui === v} onClick={() => setSettings({ ui: v })}>{l}</button>)}</div>
+      <p style={{ margin: '10px 0 4px' }}>Sons</p>
+      <div class="row">
+        <button class={'btn' + (s.sound ? ' on' : '')} aria-pressed={s.sound} onClick={() => { setSettings({ sound: !s.sound }); sfx('ok') }}>
+          <Px id={s.sound ? 'son' : 'muet'} /> {s.sound ? 'Sons activés' : 'Sons coupés'}</button>
+        <label class="f grow">Volume<input type="range" min="0" max="1" step="0.1" value={s.volume} disabled={!s.sound}
+          onInput={e => setSettings({ volume: Number(e.currentTarget.value) })} onChange={() => sfx('ok')} /></label>
+      </div>
+      <p style={{ margin: '10px 0 4px' }}>Barre d'onglets</p>
+      <div class="row"><button class={'btn' + (s.nav ? ' on' : '')} aria-pressed={s.nav} onClick={() => setSettings({ nav: !s.nav })}>
+        {s.nav ? 'Visible (▾ pour la masquer)' : 'Masquée (▴ Onglets pour la ré-afficher)'}</button></div>
+    </div>
     <div class="panel">
       <h2>Sauvegarde</h2>
       <p class="muted">Tout est stocké uniquement sur ce téléphone. Exporte régulièrement un fichier de sauvegarde (il contient les photos, pas les cartes).</p>

@@ -5,6 +5,7 @@ import { Px } from './IconPicker.tsx'
 import { SWATCHES } from './Poi.tsx'
 import { clearTrail, keepTrail, setTrail, trailCfg, useTracking } from './tracking.ts'
 import { today } from './Sun.tsx'
+import { sfx } from './sfx.ts'
 
 export const statsOf = (t: Track) => t.stats ?? trackStats(t.segs)
 export const Stats = ({ s }: { s: TrackStats }) => <span>
@@ -30,7 +31,7 @@ export function TrackList({ tracks, hikes, hikeId, onClose, onCenter }: { tracks
       date: f.segs[0][0][3] ? new Date(f.segs[0][0][3]).toLocaleDateString('sv') : today(), hikeId, visible: true, status: 'done',
       stats: trackStats(f.segs), segs: f.segs,
     })))
-    alert(`${found.length} tracé(s) importé(s).`)
+    sfx('ok'); alert(`${found.length} tracé(s) importé(s).`)
   }
 
   return <div class="modal"><div class="panel">

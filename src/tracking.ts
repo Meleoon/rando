@@ -3,6 +3,7 @@ import { db, uid } from './db.ts'
 import { onGps, type Gps } from './gps.ts'
 import { keepFix, simplify, trackStats, trimWalked, type Track, type TrackPt } from './logic.ts'
 import { today } from './Sun.tsx'
+import { sfx } from './sfx.ts'
 
 // Recent trail (last N km walked) and track recording. Lives outside the map: it keeps going on every tab,
 // as long as the app is open and the screen on (a web app gets no GPS in the background).
@@ -32,7 +33,7 @@ function onFix(g: Gps) {
   let seg = r.segs[r.segs.length - 1]
   // No fix for a minute while recording = the GPS was cut (screen off, app left): start a new segment, don't count the gap.
   if (lastFixT && p[3] - lastFixT > 60000 && seg.length) {
-    seg = []; r.segs.push(seg)
+    seg = []; r.segs.push(seg); sfx('alert')
     set({ msg: `Enregistrement interrompu de ${hm(lastFixT)} à ${hm(p[3])} (écran éteint ou app quittée ?) : ce passage n'est pas compté.` })
   }
   lastFixT = p[3]
@@ -64,7 +65,7 @@ export async function startRec(hikeId?: string) {
   const now = Date.now()
   const rec: Track = { id: uid(), name: `Tracé du ${new Date(now).toLocaleDateString('fr-FR')} ${hm(now)}`, color: '#d23a3a', date: today(), hikeId, visible: true, status: 'rec', segs: [[]] }
   await db.tracks.add(rec)
-  lastFixT = 0; set({ rec, msg: undefined }); wake(); syncGps()
+  lastFixT = 0; set({ rec, msg: undefined }); wake(); syncGps(); sfx('start')
 }
 export async function pauseRec() {
   const r = state.rec
@@ -81,7 +82,7 @@ export async function stopRec() {
   const r = state.rec
   if (!r) return
   const segs = r.segs.filter(s => s.length > 1)
-  set({ rec: undefined, msg: undefined }); dirty = false; sleep(); syncGps()
+  set({ rec: undefined, msg: undefined }); dirty = false; sleep(); syncGps(); sfx('stop')
   if (!segs.length) { await db.tracks.delete(r.id); return }
   const done: Track = { ...r, status: 'done', stats: trackStats(segs), segs: segs.map(s => simplify(s)) }
   await db.tracks.put(done)
@@ -99,7 +100,7 @@ export async function keepTrail(hikeId?: string) {
   if (trail.length < 2) return
   const t: Track = { id: uid(), name: `Trace récente du ${new Date().toLocaleDateString('fr-FR')} ${hm(Date.now())}`, color: '#1e6fd9', date: today(), hikeId,
     visible: true, status: 'done', stats: trackStats([trail]), segs: [simplify(trail)] }
-  await db.tracks.add(t)
+  await db.tracks.add(t); sfx('ok')
   return t
 }
 export const dismissMsg = () => set({ msg: undefined })

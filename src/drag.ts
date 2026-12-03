@@ -1,3 +1,4 @@
+import { sfx } from './sfx.ts'
 // Touch drag & drop: long-press (300 ms) lifts the slot, release over a [data-drop] element drops it.
 // Plain pointer events because HTML5 drag & drop is unreliable on mobile.
 let dragging = false
@@ -29,7 +30,7 @@ export function longPressDrag(e: PointerEvent, payload: string, onDrop: (target:
   const up = () => {
     const t = ghost && target()
     end()
-    if (t) onDrop(t.dataset.drop!, payload)
+    if (t) { onDrop(t.dataset.drop!, payload); sfx('drop') }
     setTimeout(() => { dragging = false }) // swallow the click that follows the drop
   }
   function end() {

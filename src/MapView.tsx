@@ -15,6 +15,7 @@ import { Px } from './IconPicker.tsx'
 import { TrackList, Stats } from './Tracks.tsx'
 import { dismissMsg, pauseRec, resumeRec, startRec, stopRec, useTracking } from './tracking.ts'
 import { fmtDist, trackStats, type Track, type TrackPt } from './logic.ts'
+import { sfx } from './sfx.ts'
 
 // My position: square dot + view cone (compass) or arrow (walking direction): two shapes, not just two colours.
 const ME_HTML = `<div class="me"><div class="dir">
@@ -243,7 +244,7 @@ export function MapView({ hikeId }: { hikeId?: string }) {
     const typeId = last && await db.poiTypes.get(last) ? last : (await db.poiTypes.get('bivouac') ? 'bivouac' : OTHER_TYPE)
     const id = uid()
     await db.pois.add({ id, name: '', typeId, lat, lon, ele: ele == null ? undefined : Math.round(ele), note: '', date: today(), hikeId })
-    open(id)
+    open(id); sfx('pop')
   }
   const goTo = (lat: number, lon: number) => map.current?.setView([lat, lon], Math.max(15, map.current.getZoom()))
   const toggleBar = () => { localStorage.setItem('mapbar', bar ? 'closed' : 'open'); setBar(!bar) }
@@ -285,12 +286,13 @@ export function MapView({ hikeId }: { hikeId?: string }) {
     setBusy('Téléchargement…')
     await Promise.all([worker(), worker(), worker(), worker()]) // 4 at a time: polite to the IGN servers
     await db.zones.update(id, { bytes, failed, done: true })
+    sfx(failed ? 'alert' : 'ok')
     setBusy('')
     alert(failed ? `Terminé avec ${failed} tuiles manquantes (réseau ?). Relance le téléchargement au même endroit pour compléter.` : `Zone « ${name} » disponible hors connexion.`)
   }
 
   const [lat, lon] = pos ?? center
-  return <div style={{ position: 'relative' }}>
+  return <div class="mapwrap" style={{ position: 'relative' }}>
     <div id="map" ref={el} />
     {moving && <div class="banner">Touche la carte à la nouvelle place du point.
       <button class="btn" onClick={() => { setOpenPoi(moving); setMoving(null) }}>Annuler</button></div>}

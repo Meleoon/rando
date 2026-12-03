@@ -4,6 +4,7 @@ import { distance, fmtDist, OTHER_TYPE, parseWaypoints, planImport, safeColor, t
 import { Icon, IconField, Px } from './IconPicker.tsx'
 import { Sun, today } from './Sun.tsx'
 import { shrink } from './ItemForm.tsx'
+import { sfx } from './sfx.ts'
 import { CapLine } from './Direction.tsx'
 import { useCompass } from './compass.ts'
 
@@ -94,7 +95,7 @@ export function PoiList({ pois, types, hikes, pos, onOpen, onClose }: Ctx & { po
     if (!wps.length) return alert('Aucun point (balise <wpt>) dans ce fichier GPX.')
     const r = planImport(wps, await db.pois.toArray(), await db.poiTypes.toArray(), uid, today())
     await db.transaction('rw', db.pois, db.poiTypes, async () => { await db.poiTypes.bulkAdd(r.newTypes); await db.pois.bulkAdd(r.pois) })
-    alert(`${r.pois.length} point(s) importé(s)` + (r.skipped ? `, ${r.skipped} déjà présent(s)` : '') + (r.newTypes.length ? `, ${r.newTypes.length} type(s) créé(s) : ${r.newTypes.map(t => t.name).join(', ')}` : '') + '.')
+    sfx('ok'); alert(`${r.pois.length} point(s) importé(s)` + (r.skipped ? `, ${r.skipped} déjà présent(s)` : '') + (r.newTypes.length ? `, ${r.newTypes.length} type(s) créé(s) : ${r.newTypes.map(t => t.name).join(', ')}` : '') + '.')
   }
 
   return <div class="modal"><div class="panel">
