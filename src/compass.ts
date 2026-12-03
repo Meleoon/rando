@@ -28,6 +28,7 @@ export function startCompass() {
   clearTimeout(tipTimer)
   tipTimer = window.setTimeout(() => {
     if (state.on) set({ msg: got ? undefined : "Aucune donnée de boussole sur ce téléphone : la flèche suivra ta direction de marche." })
+    tipTimer = window.setTimeout(() => { if (state.msg?.startsWith('Aucune')) set({ msg: undefined }) }, 8000)
   }, 6000)
 }
 export function stopCompass() {

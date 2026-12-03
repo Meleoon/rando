@@ -2,6 +2,9 @@ import { useState } from 'preact/hooks'
 import { ICON_GROUPS, iconSvg } from './icons.ts'
 
 export const Icon = ({ id }: { id: string }) => <span class="ic" dangerouslySetInnerHTML={{ __html: iconSvg(id) }} />
+/** Pixel icon inline with text, in place of emojis (decorative: the text next to it carries the meaning). */
+export const Px = ({ id, rot }: { id: string; rot?: number }) =>
+  <span class="px" aria-hidden="true" style={rot ? { transform: `rotate(${rot}deg)` } : undefined} dangerouslySetInnerHTML={{ __html: iconSvg(id) }} />
 
 // A slot showing the current icon; tapping it opens the full choice. `auto` = label of the "no choice" option.
 export function IconField({ value, fallback, auto, onPick }: { value?: string; fallback: string; auto?: string; onPick: (id?: string) => void }) {

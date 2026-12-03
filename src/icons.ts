@@ -93,6 +93,24 @@ const BASE: Record<string, string[]> = {
   parking: ['............', '.kkkkkkkkkk.', '.kbbbbbbbbk.', '.kbxxxxxbbk.', '.kbxxbbxxbk.', '.kbxxbbxxbk.', '.kbxxxxxbbk.', '.kbxxbbbbbk.', '.kbxxbbbbbk.', '.kbbbbbbbbk.', '.kkkkkkkkkk.', '............'],
   epingle: ['....kkkk....', '...kaAaak...', '..kaAaaaak..', '..kaaaaaak..', '..kaaaaaak..', '...kaaaak...', '....kaak....', '.....kk.....', '.....mm.....', '.....mm.....', '.....mm.....', '......m.....'],
   livre: ['............', '.kkkkkkkkk..', '.kaaaaaaak..', '.kaxxxxxak..', '.kaaaaaaak..', '.kaaaaaaak..', '.kaaaaaaak..', '.kaaaaaaak..', '.kaaaaaaak..', '.kaaaaaaakk.', '.kxxxxxxxxk.', '..kkkkkkkk..'],
+  // --- interface (buttons) ---
+  nord: ['.....kk.....', '....kaak....', '....kaak....', '...kaAaak...', '...kaAaak...', '..kaaAaaak..', '..kxxmxxxk..', '...kxmxxk...', '...kxmxxk...', '....kxxk....', '....kxxk....', '.....kk.....'],
+  rec: ['............', '....kkkk....', '..kkaaaakk..', '..kaAAaaak..', '.kaAaaaaaak.', '.kaaaaaaaak.', '.kaaaaaaaak.', '.kaaaaaaaak.', '..kaaaaaak..', '..kkaaaakk..', '....kkkk....', '............'],
+  pause: ['............', '.kkkk..kkkk.', '.kxxk..kxxk.', '.kxxk..kxxk.', '.kxxk..kxxk.', '.kxxk..kxxk.', '.kxxk..kxxk.', '.kxxk..kxxk.', '.kxxk..kxxk.', '.kxxk..kxxk.', '.kkkk..kkkk.', '............'],
+  play: ['............', '..kk........', '..kgkk......', '..kggGkk....', '..kggggGkk..', '..kgggggggk.', '..kgggggggk.', '..kggggGkk..', '..kggGkk....', '..kgkk......', '..kk........', '............'],
+  stop: ['............', '.kkkkkkkkkk.', '.kAAAAAAAAk.', '.kAaaaaaaak.', '.kAaaaaaaak.', '.kAaaaaaaak.', '.kAaaaaaaak.', '.kAaaaaaaak.', '.kAaaaaaaak.', '.kaaaaaaaak.', '.kkkkkkkkkk.', '............'],
+  trace: ['............', '........kk..', '.......kaak.', '......kaak..', '.kkkkkaak...', 'kaaaaaak....', 'kakkkkk.....', 'kak.........', 'kaakkkkkkk..', '.kaaaaaaaak.', '.kkkkkkkaak.', '.......kkk..'],
+  retour: ['............', '...kkkkkk...', '..kbbbbbbk..', '.kbbkkkkbbk.', '.kbk....kbk.', '.kbk....kbk.', 'kkbkk...kbk.', 'kbbbk...kbk.', '.kbk....kbk.', '..k.....kbk.', '........kbk.', '........kkk.'],
+  regle: ['............', '............', '............', 'kkkkkkkkkkkk', 'kekeekeekeek', 'kekeeeeekeek', 'keeeeeeeeeek', 'keeeeeeeeeek', 'kkkkkkkkkkkk', '............', '............', '............'],
+  cible: ['....kkkk....', '..kkaaaakk..', '.kaaaaaaaak.', '.kaaxxxxaak.', 'kaaxxaaxxaak', 'kaaxaxxaxaak', 'kaaxaxxaxaak', 'kaaxxaaxxaak', '.kaaxxxxaak.', '.kaaaaaaaak.', '..kkaaaakk..', '....kkkk....'],
+  interdit: ['....kkkk....', '..kkaaaakk..', '.kaaaaaaaak.', '.kaaaaaaaak.', 'kaaaaaaaaaak', 'kaxxxxxxxxak', 'kaxxxxxxxxak', 'kaaaaaaaaaak', '.kaaaaaaaak.', '.kaaaaaaaak.', '..kkaaaakk..', '....kkkk....'],
+  flecheBas: ['....kkkk....', '....kggk....', '....kggk....', '....kggk....', '.kkkkggkkkk.', '..kggggggk..', '...kggggk...', '....kggk....', '.....kk.....', 'kkkkkkkkkkkk', 'kmmmmmmmmmmk', 'kkkkkkkkkkkk'],
+  deplacer: ['.....kk.....', '....kook....', '...kooook...', '.k..kook..k.', 'kok.kook.kok', 'kooooooooook', 'kooooooooook', 'kok.kook.kok', '.k..kook..k.', '...kooook...', '....kook....', '.....kk.....'],
+  palette: ['............', '...kkkkkk...', '..kNNNNNNk..', '.kNaNNbNNNk.', 'kNNNNNNNgNk.', 'kNeNNNkkNNk.', 'kNNNNk..kNk.', 'kNNNNNkkNNk.', '.kNNNNNNNNk.', '..kkNNNNNk..', '....kkkkk...', '............'],
+  valider: ['............', '..........kk', '.........kgk', '........kggk', '.......kggk.', '.k....kggk..', 'kgk..kggk...', 'kggkkggk....', '.kggggk.....', '..kggk......', '...kk.......', '............'],
+  disquette: ['.kkkkkkkkkk.', '.kbmmmmmMbbk', '.kbmmmmmMbbk', '.kbbbbbbbbbk', '.kbbbbbbbbbk', '.kbxxxxxxxbk', '.kbxkkkkkxbk', '.kbxxxxxxxbk', '.kbxkkkkkxbk', '.kbxxxxxxxbk', '.kbxxxxxxxbk', '.kkkkkkkkkkk'],
+  position: ['............', '.....kk.....', '.....kk.....', '...kkkkkk...', '...kxxxxk...', '.kkkxbbxkkk.', '.kkkxbbxkkk.', '...kxxxxk...', '...kkkkkk...', '.....kk.....', '.....kk.....', '............'],
+  oeil: ['............', '............', '....kkkk....', '..kkxxxxkk..', '.kxxxkkxxxk.', 'kxxxkbbkxxxk', 'kxxxkbbkxxxk', '.kxxxkkxxxk.', '..kkxxxxkk..', '....kkkk....', '............', '............'],
 }
 
 // Colour variants of existing drawings (cheap extra choice).
@@ -106,6 +124,7 @@ export const ICONS: Record<string, string[]> = {
   polaire: recolor('veste', { r: 'o', m: 'O' }),
   doudoune: recolor('veste', { r: 'v', m: 'k' }),
   couchageRouge: recolor('couchage', { b: 'r', B: 'A' }),
+  flecheHaut: [...BASE.flecheBas.slice(0, 9).reverse(), ...BASE.flecheBas.slice(9)].map(r => r.replace(/g/g, 'b')),
 }
 
 // Choice offered to the user, by theme.
@@ -120,6 +139,7 @@ export const ICON_GROUPS: [string, [string, string][]][] = [
   ['Hygiène & secours', [['soin', 'Trousse de secours'], ['pilule', 'Médicament'], ['cremeSolaire', 'Crème solaire'], ['brosseDents', 'Brosse à dents'], ['papierToilette', 'Papier toilette'], ['truelle', 'Truelle']]],
   ['Montagne & sécurité', [['corde', 'Corde'], ['mousqueton', 'Mousqueton'], ['crampons', 'Crampons'], ['piolet', 'Piolet'], ['raquettes', 'Raquettes'], ['parapluie', 'Parapluie']]],
   ['Repères', [['epingle', 'Épingle'], ['goutte', 'Goutte'], ['cabane', 'Cabane'], ['danger', 'Danger'], ['damier', 'Drapeau à damier'], ['parking', 'Parking']]],
+  ['Symboles', [['cible', 'Cible'], ['trace', 'Tracé'], ['retour', 'Demi-tour'], ['position', 'Ma position'], ['nord', 'Nord'], ['regle', 'Règle'], ['oeil', 'Œil'], ['valider', 'Validé'], ['interdit', 'Interdit'], ['rec', 'Point rouge'], ['play', 'Départ'], ['pause', 'Pause'], ['stop', 'Arrêt'], ['flecheBas', 'Descente'], ['flecheHaut', 'Montée'], ['deplacer', 'Croisement'], ['palette', 'Palette'], ['disquette', 'Disquette']]],
   ['Nature & saisons', [['montagne', 'Montagne'], ['sommet', 'Sommet'], ['sapin', 'Sapin'], ['soleil', 'Soleil (été)'], ['lune', 'Lune (bivouac)'], ['flocon', 'Flocon (hiver)'], ['pluie', 'Pluie'], ['feu', 'Feu de camp'], ['lac', 'Lac'], ['livre', 'Livre']]],
 ]
 

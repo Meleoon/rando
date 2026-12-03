@@ -3,7 +3,7 @@ import { db, deleteItem, uid, useLive } from './db.ts'
 import { CATEGORIES, normBarcode, validBarcode, type Item } from './logic.ts'
 import { lookup } from './lookup.ts'
 import { Scanner } from './Scanner.tsx'
-import { IconField } from './IconPicker.tsx'
+import { IconField, Px } from './IconPicker.tsx'
 
 // Shrink photos to 800 px JPEG so hundreds of items stay small on the phone.
 export async function shrink(file: File): Promise<Blob> {
@@ -68,7 +68,7 @@ export function ItemForm({ item, onClose }: { item: Item | null; onClose: () => 
     <h2>{saved ? 'Modifier' : 'Nouvel'} équipement</h2>
     <div class="row">
       <label class="f grow">Code-barres<input inputMode="numeric" value={f.barcode ?? ''} onInput={e => set({ barcode: e.currentTarget.value.replace(/\D/g, '') || undefined })} /></label>
-      <button class="btn" onClick={() => setScanning(true)}>📷 Scanner</button>
+      <button class="btn" onClick={() => setScanning(true)}><Px id="appareilPhoto" /> Scanner</button>
     </div>
     {scanMsg && <p class="muted">{scanMsg}</p>}
     <div class="row">

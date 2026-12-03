@@ -3,7 +3,7 @@ import { db, uid, useLive } from './db.ts'
 import { kg, parseGPX, totals, type Hike } from './logic.ts'
 import { Sun, today } from './Sun.tsx'
 import { Notes } from './Notes.tsx'
-import { Icon, IconField } from './IconPicker.tsx'
+import { Icon, IconField, Px } from './IconPicker.tsx'
 
 export function Hikes({ showOnMap }: { showOnMap: (id: string) => void }) {
   const hikes = useLive(() => db.hikes.orderBy('date').reverse().toArray()) ?? []
@@ -32,7 +32,7 @@ function HikeEdit({ hike, onBack, showOnMap }: { hike: Hike; onBack: () => void;
   const importGpx = async (file?: File) => {
     if (!file) return
     const gpx = await file.text(), pts = parseGPX(gpx)
-    if (!pts.length) return alert('Aucune trace dans ce fichier GPX. Pour importer des points, utilise Carte → 📌 Points → ⬆ GPX.')
+    if (!pts.length) return alert('Aucune trace dans ce fichier GPX. Pour importer des points, utilise Carte → Points → Importer GPX. Pour garder ce GPX comme tracé : Carte → Tracés → Importer GPX.')
     await up({ gpx, lat: pts[0][0], lon: pts[0][1] })
   }
   const here = () => navigator.geolocation.getCurrentPosition(
@@ -54,7 +54,7 @@ function HikeEdit({ hike, onBack, showOnMap }: { hike: Hike; onBack: () => void;
         ? <Sun date={hike.date} lat={hike.lat} lon={hike.lon} />
         : <p class="muted">Ajoute une trace GPX ou ta position pour avoir les heures de soleil.</p>}
       <div class="row" style={{ marginTop: '8px' }}>
-        <button class="btn" onClick={here}>📍 Lieu = ma position</button>
+        <button class="btn" onClick={here}><Px id="position" /> Lieu = ma position</button>
         <button class="btn" onClick={() => showOnMap(hike.id)}>Voir sur la carte</button>
       </div>
     </div>

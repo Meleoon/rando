@@ -163,3 +163,47 @@ test('bearing, cap and walking direction', async () => {
   assert.equal(course([[45, 6], [45.0001, 6]]), undefined)         // 11 m: not enough to know the direction
   const c = course([[45.001, 6.001], [45.0001, 6], [45.0005, 6]])!; assert.ok(c < 5 || c > 355)
 })
+
+test('track filter, 2 km trail, stats, simplification, GPX round trip', async () => {
+  const L = await import('../src/logic.ts')
+  const m = 1 / 111320 // ≈ 1 m of latitude
+  const p = (n: number, s: number, ele: number | null = null): import('../src/logic.ts').TrackPt => [45 + n * m, 6, ele, s * 1000]
+  // filter
+  assert.equal(L.keepFix(undefined, p(0, 0), 50), false)          // too imprecise
+  assert.equal(L.keepFix(undefined, p(0, 0), 8), true)
+  assert.equal(L.keepFix(p(0, 0), p(3, 5), 8), false)              // 3 m: standing still
+  assert.equal(L.keepFix(p(0, 0), p(10, 8), 8), true)              // 10 m in 8 s: walking
+  assert.equal(L.keepFix(p(0, 0), p(500, 5), 8), false)            // 500 m in 5 s: GPS jump
+  assert.equal(L.keepFix(p(0, 0), p(500, 120), 8), true)           // after a long gap: accepted
+  // trail: keep the last 2 km actually walked (back and forth counts)
+  const walk = Array.from({ length: 301 }, (_, i) => p(i < 150 ? i * 10 : (300 - i) * 10, i * 8))
+  assert.ok(Math.abs(L.pathLength(walk) - 3000) < 5)
+  const tail = L.trimWalked(walk, 2000)
+  assert.ok(L.pathLength(tail) <= 2000 && L.pathLength(tail) > 1980)
+  assert.equal(tail.at(-1), walk.at(-1))
+  // stats: jitter of ±4 m is ignored, a real 100 m climb is counted
+  const climb = [p(0, 0, 1000), p(10, 10, 1004), p(20, 20, 997), p(30, 30, 1050), p(40, 40, 1100), p(50, 50, 1060)]
+  const st = L.trackStats([climb, [p(100, 100, 1060), p(110, 110, 1060)]])
+  assert.equal(st.up, 100); assert.equal(st.down, 40)
+  assert.ok(Math.abs(st.dist - 60) < 1); assert.equal(st.time, 60) // the pause between segments is not counted
+  assert.equal(L.fmtDur(3725), '1 h 02'); assert.equal(L.fmtDur(600), '10 min')
+  // simplification: a straight line collapses, a corner is kept
+  const line = Array.from({ length: 50 }, (_, i) => p(i * 10, i))
+  assert.equal(L.simplify(line).length, 2)
+  const corner: import('../src/logic.ts').TrackPt[] = [...line, [45 + 490 * m, 6.001, null, 60000], [45 + 490 * m, 6.002, null, 61000]]
+  assert.equal(L.simplify(corner).length, 3)
+  const outBack = [...line, ...line.slice(0, -1).reverse().map((q, i) => [q[0], q[1], null, 50000 + i * 1000] as import('../src/logic.ts').TrackPt)]
+  const ob = L.simplify(outBack)
+  assert.equal(ob.length, 3); assert.ok(Math.abs(L.pathLength(ob) - L.pathLength(outBack)) < 1) // turnaround kept
+  // GPX
+  const t = { id: 'a', name: 'Lac & col', color: '#d23a3a', date: '2026-07-01', visible: true, status: 'done' as const, segs: [climb, [p(100, 100)]] }
+  const back = L.parseTracks(L.tracksToGPX([t]))
+  assert.equal(back.length, 1); assert.equal(back[0].name, 'Lac & col'); assert.equal(back[0].segs.length, 2)
+  assert.deepEqual(back[0].segs[0][3], [45 + 30 * m, 6, 1050, 30000].map((v, i) => i < 2 ? Number(v.toFixed(6)) : v))
+  assert.equal(back[0].segs[1][0][2], null)
+  // other apps: a route and a track without elevation/time; the old reader still gets the line
+  const other = '<gpx><rte><name>R</name><rtept lat="45.1" lon="6.1"/><rtept lat="45.2" lon="6.2"/></rte><trk><trkseg><trkpt lat="44" lon="5"></trkpt></trkseg></trk></gpx>'
+  const o = L.parseTracks(other)
+  assert.equal(o.length, 2); assert.equal(o[0].name, 'R'); assert.deepEqual(o[1].segs[0][0], [44, 5, null, 0])
+  assert.equal(L.parseGPX(L.tracksToGPX([t])).length, climb.length + 1)
+})

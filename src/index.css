@@ -97,3 +97,9 @@ textarea { min-height: 40vh; resize: vertical; }
 .dist { margin: 6px 0; font-size: 1.15rem; }
 .me .ring { position: absolute; inset: 0; width: 100%; height: 100%; }
 .btn.north span { display: inline-block; line-height: .9; font-size: 1.1rem; color: #c62828; }
+.px { display: inline-block; width: 1.5em; height: 1.5em; vertical-align: -.35em; flex: 0 0 auto; }
+.px svg { width: 100%; height: 100%; display: block; }
+.btn.big .px { width: 36px; height: 36px; vertical-align: middle; }
+.tabs button .px { display: block; margin: 0 auto 2px; width: 26px; height: 26px; }
+.trackrow { border-left: 10px solid var(--c, #777); margin: 6px 0; }
+.gpsbar .warn { color: #ffd0cc; }

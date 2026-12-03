@@ -11,6 +11,10 @@ import { PoiList, PoiSheet, typeOf } from './Poi.tsx'
 import { useGps, type Gps } from './gps.ts'
 import { autoStartCompass, onCompass, startCompass, stopCompass, useCompass, type Compass } from './compass.ts'
 import { CapLine } from './Direction.tsx'
+import { Px } from './IconPicker.tsx'
+import { TrackList, Stats } from './Tracks.tsx'
+import { dismissMsg, pauseRec, resumeRec, startRec, stopRec, useTracking } from './tracking.ts'
+import { fmtDist, trackStats, type Track, type TrackPt } from './logic.ts'
 
 // My position: square dot + view cone (compass) or arrow (walking direction): two shapes, not just two colours.
 const ME_HTML = `<div class="me"><div class="dir">
@@ -59,6 +63,9 @@ export function MapView({ hikeId }: { hikeId?: string }) {
   const rotatingRef = useRef(rotating); rotatingRef.current = rotating
   const follow = useRef(true) // keep me centred while the map turns, until the map is dragged
   const [bearing, setBearingUi] = useState(0)
+  const tracks = useLive(() => db.tracks.orderBy('date').reverse().toArray()) ?? []
+  const { trail, rec, msg: recMsg } = useTracking()
+  const [showTracks, setShowTracks] = useState(false)
   const [wake, setWake] = useState(localStorage.getItem('wake') === 'on')
   const [center, setCenter] = useState<[number, number]>([45.9, 6.1])
   const [date, setDate] = useState(today())
@@ -100,6 +107,8 @@ export function MapView({ hikeId }: { hikeId?: string }) {
       setOpenPoi(movingRef.current); setMoving(null)
     })
 
+    // Recent trail above the saved tracks (it often follows them back); inside the rotating pane so it turns with the map.
+    m.createPane('trail', m.getPane('overlayPane')!.parentElement!).style.zIndex = '450'
     m.on('dragstart', () => { follow.current = false })
     m.on('rotate', () => setBearingUi(Math.round(m.getBearing()) % 360))
     autoStartCompass()
@@ -153,7 +162,7 @@ export function MapView({ hikeId }: { hikeId?: string }) {
     if (on) { follow.current = true; if (pos) m.setView(pos, Math.max(15, m.getZoom())) } else m.setBearing(0)
     drawDir()
   }
-  // 🧭 cycles: off -> compass + turning map -> (N: north up, cone kept) -> 🧭 turns the map again -> 🧭 off.
+  // Compass button cycles: off -> compass + turning map -> (N: north up, cone kept) -> tap turns the map again -> tap: off.
   const tapCompass = () => {
     if (!compass.on) { startCompass(); setRotate(true) }
     else if (!rotating) setRotate(true)
@@ -189,6 +198,45 @@ export function MapView({ hikeId }: { hikeId?: string }) {
     const l = L.polyline([[mFrom.lat, mFrom.lon], measure.to], { color: '#7b3fb0', weight: 4, dashArray: '2 8', interactive: false }).addTo(m)
     return () => { l.remove() }
   }, [measure, mFrom?.lat, mFrom?.lon])
+
+  // Tracks: white casing under the colour, readable on the map in full sun.
+  const line = (segs: TrackPt[][], color: string, extra: L.PolylineOptions = {}) => L.layerGroup(segs.filter(s => s.length > 1).flatMap(s => {
+    const ll = s.map(p => [p[0], p[1]] as [number, number])
+    return [L.polyline(ll, { color: '#fff', weight: 8, opacity: .9, interactive: false, pane: extra.pane }), L.polyline(ll, { color, weight: 5, interactive: false, ...extra })]
+  }))
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    const g = L.layerGroup(tracks.filter(t => t.visible && t.id !== rec?.id).map(t => line(t.segs, safeColor(t.color)))).addTo(m)
+    return () => { g.remove() }
+  }, [tracks, rec?.id])
+  useEffect(() => {
+    const m = map.current
+    if (!m || trail.length < 2) return
+    const g = line([trail], '#0b3d91', { dashArray: '2 10', lineCap: 'square', pane: 'trail' }).addTo(m)
+    // Start of the recent trail = where "going back" leads.
+    L.marker([trail[0][0], trail[0][1]], { icon: L.divIcon({ html: '<div class="poi" style="--c:#0b3d91;width:36px;height:36px"><span class="ic">' + iconSvg('retour') + '</span></div>', className: '', iconSize: [36, 36], iconAnchor: [18, 18] }), interactive: false }).addTo(g)
+    return () => { g.remove() }
+  }, [trail])
+  useEffect(() => {
+    const m = map.current
+    if (!m || !rec) return
+    const g = line(rec.segs, safeColor(rec.color)).addTo(m)
+    return () => { g.remove() }
+  }, [rec])
+  const centerTrack = (t: Track) => {
+    const pts = t.segs.flat()
+    if (!pts.length || !map.current) return
+    if (!t.visible) db.tracks.update(t.id, { visible: true })
+    follow.current = false
+    map.current.fitBounds(L.latLngBounds(pts.map(p => [p[0], p[1]] as [number, number])), { padding: [30, 30] })
+    setShowTracks(false)
+  }
+  const stop = async () => {
+    if (!confirm("Arrêter l'enregistrement ?")) return
+    const t = await stopRec()
+    alert(t ? `Tracé enregistré : « ${t.name} », ${fmtDist(t.stats!.dist)}. Retrouve-le dans Tracés.` : 'Aucun déplacement enregistré : tracé vide supprimé.')
+  }
 
   async function addPoi(lat: number, lon: number, ele?: number) {
     const last = localStorage.getItem('poiType')
@@ -254,20 +302,30 @@ export function MapView({ hikeId }: { hikeId?: string }) {
       onCenter={() => { goTo(poi.lat, poi.lon); setOpenPoi(null) }} />}
     {showList && <PoiList pois={pois} types={types} hikes={hikes} pos={pos} onClose={() => setShowList(false)}
       onOpen={p => { goTo(p.lat, p.lon); setShowList(false); open(p.id) }} />}
+    {showTracks && <TrackList tracks={tracks} hikes={hikes} hikeId={hikeId} onClose={() => setShowTracks(false)} onCenter={centerTrack} />}
     {!moving && !measuring && <div class="gpsbar">
       {compass.msg && <div class="tip">{compass.msg}</div>}
-      {measure && mFrom && <div class="tip card"><span class="grow">📏 <b>{mFrom.name || typeOf(types, mFrom.typeId).name}</b> → <b>{measure.toName ?? 'endroit touché'}</b><br />
+      {recMsg && <div class="tip card"><span class="grow warn">{recMsg}</span><button class="btn" aria-label="Fermer le message" onClick={dismissMsg}>✕</button></div>}
+      {rec && <div class="tip card"><span class="grow"><b><Px id={rec.status === 'rec' ? 'rec' : 'pause'} /> {rec.status === 'rec' ? 'Enregistrement' : 'En pause'}</b><br />
+        <Stats s={trackStats(rec.segs)} />
+        {rec.status === 'rec' && <><br /><span class="warn">Garde l'app ouverte et l'écran allumé, sinon l'enregistrement s'arrête.</span></>}</span>
+        {rec.status === 'rec'
+          ? <button class="btn big" aria-label="Mettre en pause" onClick={pauseRec}><Px id="pause" /></button>
+          : <button class="btn big" aria-label="Reprendre" onClick={resumeRec}><Px id="play" /></button>}
+        <button class="btn big" aria-label="Arrêter l'enregistrement" onClick={stop}><Px id="stop" /></button></div>}
+      {measure && mFrom && <div class="tip card"><span class="grow"><Px id="regle" /> <b>{mFrom.name || typeOf(types, mFrom.typeId).name}</b> → <b>{measure.toName ?? 'endroit touché'}</b><br />
         <CapLine from={[mFrom.lat, mFrom.lon]} to={measure.to} /></span>
         <button class="btn" aria-label="Effacer la mesure" onClick={() => setMeasure(null)}>✕</button></div>}
-      {tgt && <div class="tip card"><span class="grow">🎯 <b>{tgt.name || typeOf(types, tgt.typeId).name}</b><br />
+      {tgt && <div class="tip card"><span class="grow"><Px id="cible" /> <b>{tgt.name || typeOf(types, tgt.typeId).name}</b><br />
         {pos ? <CapLine from={pos} to={[tgt.lat, tgt.lon]} acc={gps.fix?.acc} heading={compass.heading} /> : 'Distance : en attente du GPS…'}</span>
         <button class="btn" aria-label="Ne plus viser ce point" onClick={() => setTarget(null)}>✕</button></div>}
       <div class="row">
         <button class={'btn big' + (compass.on ? ' on' : '')} aria-pressed={compass.on}
           aria-label={!compass.on ? 'Boussole et carte qui tourne' : rotating ? 'Couper la boussole' : 'Faire tourner la carte'}
-          onClick={tapCompass}>🧭</button>
+          onClick={tapCompass}><Px id="divers" /></button>
         {bearing !== 0 && <button class="btn big north" aria-label="Remettre le nord en haut" onClick={() => setRotate(false)}>
-          <span style={{ transform: `rotate(${bearing}deg)` }}>▲<br />N</span></button>}
+          <Px id="nord" rot={bearing} /></button>}
+        {!rec && <button class="btn big" aria-label="Enregistrer un tracé" onClick={() => startRec(hikeId)}><Px id="rec" /></button>}
         <GpsChip gps={gps} />
       </div>
     </div>}
@@ -280,21 +338,22 @@ export function MapView({ hikeId }: { hikeId?: string }) {
         </div>
         <div class="row" style={{ marginTop: '4px' }}>
           <button class="btn" disabled={!pos} onClick={() => pos && addPoi(pos[0], pos[1], gps.fix?.alt)}>＋ Point ici</button>
-          <button class="btn" onClick={() => setShowList(true)}>📌 Points ({pois.length})</button>
+          <button class="btn" onClick={() => setShowList(true)}><Px id="epingle" /> Points ({pois.length})</button>
+          <button class="btn" onClick={() => setShowTracks(true)}><Px id="trace" /> Tracés ({tracks.length})</button>
           <button class="btn" aria-label="Réduire la barre" onClick={toggleBar}>▴</button>
         </div>
         <div class="row" style={{ marginTop: '4px' }}>
-          {pos && <button class="btn" onClick={() => map.current?.setView(pos, Math.max(14, map.current.getZoom()))}>📍</button>}
-          <button class="btn" disabled={!!busy} onClick={downloadZone}>{busy || '⬇ Zone'}</button>
+          {pos && <button class="btn" onClick={() => map.current?.setView(pos, Math.max(14, map.current.getZoom()))}><Px id="position" /> Moi</button>}
+          <button class="btn" disabled={!!busy} onClick={downloadZone}>{busy || <><Px id="flecheBas" /> Zone</>}</button>
           <button class="btn" onClick={() => setShowZones(!showZones)}>Zones ({zones.length})</button>
-          {'wakeLock' in navigator && <button class="btn" aria-pressed={wake} onClick={() => setWake(!wake)}>{wake ? '🔆 Écran allumé' : '🔅 Veille'}</button>}
+          {'wakeLock' in navigator && <button class="btn" aria-pressed={wake} onClick={() => setWake(!wake)}><Px id={wake ? 'soleil' : 'lune'} /> {wake ? 'Écran allumé' : 'Veille'}</button>}
         </div>
         {showZones && <div class="list" style={{ marginTop: '6px' }}>
           {zones.map(z => <div class="row">
             <button class="btn grow" onClick={() => map.current?.setView(z.center, 13)}>{z.name} · {(z.bytes / 1e6).toFixed(0)} Mo{z.done ? (z.failed ? ` · ${z.failed} manquantes` : '') : ' · incomplète'}</button>
             <button class="btn danger" onClick={() => confirm(`Supprimer la zone « ${z.name} » du téléphone ?`) && deleteZone(z.id)}>✕</button>
           </div>)}
-          {!zones.length && <p>Aucune zone. Cadre la zone voulue puis « ⬇ Zone » (avec du réseau).</p>}
+          {!zones.length && <p>Aucune zone. Cadre la zone voulue puis « Zone » (avec du réseau).</p>}
         </div>}
         <p class="muted" style={{ color: '#ccc', margin: '4px 0 0' }}>Appui long sur la carte : ajouter un point.</p>
       </div>}
@@ -305,10 +364,10 @@ export function MapView({ hikeId }: { hikeId?: string }) {
 // GPS state in words (not only colour): refused, searching, accuracy, low battery.
 function GpsChip({ gps }: { gps: Gps }) {
   const f = gps.fix, low = gps.battery != null && gps.battery < 0.2
-  const [q, text] = gps.error ? ['bad', '⛔ ' + gps.error]
-    : !f ? ['mid', '📡 Recherche du GPS…']
-    : f.acc <= 15 ? ['good', `📡 ±${Math.round(f.acc)} m`]
-    : f.acc <= 50 ? ['mid', `📡 ±${Math.round(f.acc)} m · précision moyenne`]
-    : ['bad', `📡 ±${Math.round(f.acc)} m · précision mauvaise`]
-  return <span class={'chip ' + q} role="status">{text}{low && ` · 🔋 ${Math.round(gps.battery! * 100)} % : batterie faible`}</span>
+  const [q, ic, text] = gps.error ? ['bad', 'interdit', gps.error]
+    : !f ? ['mid', 'gps', 'Recherche du GPS…']
+    : f.acc <= 15 ? ['good', 'gps', `±${Math.round(f.acc)} m`]
+    : f.acc <= 50 ? ['mid', 'gps', `±${Math.round(f.acc)} m · précision moyenne`]
+    : ['bad', 'gps', `±${Math.round(f.acc)} m · précision mauvaise`]
+  return <span class={'chip ' + q} role="status"><Px id={ic} /> {text}{low && <> · <Px id="elec" /> {Math.round(gps.battery! * 100)} % : batterie faible</>}</span>
 }

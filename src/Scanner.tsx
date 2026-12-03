@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { Px } from './IconPicker.tsx'
 import wasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url'
 import { normBarcode, validBarcode } from './logic.ts'
 
@@ -76,8 +77,8 @@ export function Scanner({ onCode, onClose }: { onCode: (code: string) => void; o
     <video ref={video} playsInline muted style={{ width: '100%', maxHeight: '45vh', background: '#000', objectFit: 'cover' }} />
     <p>{msg}</p>
     <div class="row">
-      {torch !== null && <button class={'btn' + (torch ? ' on' : '')} onClick={toggleTorch}>🔦 Lampe</button>}
-      <label class="btn">📷 Photo du code<input type="file" accept="image/*" capture="environment" hidden onChange={e => fromPhoto(e.currentTarget.files?.[0])} /></label>
+      {torch !== null && <button class={'btn' + (torch ? ' on' : '')} onClick={toggleTorch}><Px id="frontale" /> Lampe</button>}
+      <label class="btn"><Px id="appareilPhoto" /> Photo du code<input type="file" accept="image/*" capture="environment" hidden onChange={e => fromPhoto(e.currentTarget.files?.[0])} /></label>
     </div>
     <label class="f" style={{ marginTop: '8px' }}>Ou tape les chiffres sous le code-barres
       <input inputMode="numeric" value={manual} onInput={e => setManual(e.currentTarget.value.replace(/\D/g, ''))} /></label>

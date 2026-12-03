@@ -316,3 +316,92 @@ export function course(fixes: [number, number][], min = 30): number | undefined 
   const last = fixes.at(-1)
   if (last) for (let i = fixes.length - 2; i >= 0; i--) if (distance(fixes[i], last) >= min) return bearing(fixes[i], last)
 }
+
+// ---- Recorded tracks and recent trail ----
+export type TrackPt = [lat: number, lon: number, ele: number | null, t: number]
+export type Track = {
+  id: string; name: string; color: string; date: string; hikeId?: string; visible: boolean
+  status: 'rec' | 'pause' | 'done'
+  segs: TrackPt[][] // a new segment after each pause or interruption: gaps are not counted
+  stats?: TrackStats // computed from the raw points before simplification
+}
+export type TrackStats = { dist: number; time: number; up: number; down: number; speed: number }
+const ll = (p: TrackPt): [number, number] => [p[0], p[1]]
+
+export const MAX_ACC = 30, MIN_STEP = 5, MAX_SPEED = 12 // m, m, m/s
+/** GPS noise filter: drop imprecise fixes, jitter while standing still, and jumps faster than anyone walks. */
+export function keepFix(prev: TrackPt | undefined, p: TrackPt, acc: number) {
+  if (acc > MAX_ACC) return false
+  if (!prev) return true
+  const d = distance(ll(prev), ll(p)), dt = (p[3] - prev[3]) / 1000
+  if (d < Math.max(MIN_STEP, acc / 2)) return false
+  return dt > 60 || d / Math.max(dt, 1) <= MAX_SPEED // after a long gap, accept: the previous point may be the wrong one
+}
+export const pathLength = (pts: TrackPt[]) => pts.reduce((s, p, i) => i ? s + distance(ll(pts[i - 1]), ll(p)) : 0, 0)
+/** Most recent part of the walk whose walked length is at most `max` metres. */
+export function trimWalked(pts: TrackPt[], max: number) {
+  let sum = 0
+  for (let i = pts.length - 1; i > 0; i--) {
+    sum += distance(ll(pts[i - 1]), ll(pts[i]))
+    if (sum > max) return pts.slice(i)
+  }
+  return pts
+}
+export function trackStats(segs: TrackPt[][]): TrackStats {
+  let dist = 0, time = 0, up = 0, down = 0
+  for (const s of segs) {
+    dist += pathLength(s)
+    if (s.length > 1) time += (s[s.length - 1][3] - s[0][3]) / 1000
+    let ref: number | undefined // 10 m hysteresis: GPS altitude jitters by several metres
+    for (const p of s) {
+      if (p[2] == null) continue
+      if (ref == null) { ref = p[2]; continue }
+      const d = p[2] - ref
+      if (d >= 10) { up += d; ref = p[2] } else if (d <= -10) { down -= d; ref = p[2] }
+    }
+  }
+  return { dist, time, up: Math.round(up), down: Math.round(down), speed: time > 0 ? dist / time * 3.6 : 0 }
+}
+export const fmtDur = (s: number) => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` }
+
+/** Douglas-Peucker: drops points closer than `tol` metres to the simplified line (keeps the shape, ~5-10x smaller). */
+export function simplify(pts: TrackPt[], tol = 3): TrackPt[] {
+  if (pts.length < 3) return pts
+  const c = Math.cos(pts[0][0] * RAD), xy = pts.map(p => [p[1] * 111320 * c, p[0] * 111320])
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1
+  const stack: [number, number][] = [[0, pts.length - 1]]
+  while (stack.length) {
+    const [a, b] = stack.pop()!, [x1, y1] = xy[a], [x2, y2] = xy[b], dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy
+    let max = 0, idx = -1
+    for (let i = a + 1; i < b; i++) {
+      // Distance to the segment, not the infinite line: an out-and-back on the same path keeps its turnaround.
+      const [x, y] = xy[i], u = l2 ? Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / l2)) : 0
+      const d = Math.hypot(x - x1 - u * dx, y - y1 - u * dy)
+      if (d > max) { max = d; idx = i }
+    }
+    if (max > tol) { keep[idx] = 1; stack.push([a, idx], [idx, b]) }
+  }
+  return pts.filter((_, i) => keep[i])
+}
+
+export function tracksToGPX(tracks: Track[]) {
+  const pt = (p: TrackPt) => `<trkpt lat="${p[0].toFixed(6)}" lon="${p[1].toFixed(6)}">${p[2] != null ? `<ele>${Math.round(p[2] * 10) / 10}</ele>` : ''}${p[3] ? `<time>${new Date(p[3]).toISOString()}</time>` : ''}</trkpt>`
+  const trk = tracks.map(t => `  <trk><name>${esc(t.name)}</name>\n${t.segs.filter(s => s.length).map(s => `    <trkseg>\n      ${s.map(pt).join('\n      ')}\n    </trkseg>`).join('\n')}\n  </trk>`)
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Rando" xmlns="http://www.topografix.com/GPX/1/1">\n${trk.join('\n')}\n</gpx>\n`
+}
+/** Tracks (<trk>, one segment per <trkseg>) and routes (<rte>) with elevation and time when present. */
+export function parseTracks(xml: string) {
+  const out: { name: string; segs: TrackPt[][] }[] = []
+  for (const [blk] of xml.matchAll(/<(trk|rte)\b[\s\S]*?<\/\1>/g)) {
+    const name = unesc(/<name>([\s\S]*?)<\/name>/.exec(blk.replace(/<(trkpt|rtept)\b[\s\S]*?<\/\1>/g, ''))?.[1] ?? '').trim()
+    const parts = blk.startsWith('<rte') ? [blk] : [...blk.matchAll(/<trkseg\b[\s\S]*?<\/trkseg>/g)].map(m => m[0])
+    const segs = parts.map(part => [...part.matchAll(/<(trkpt|rtept)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)/g)].flatMap((m): TrackPt[] => {
+      const lat = Number(attr(`<p ${m[2]}>`, 'lat')), lon = Number(attr(`<p ${m[2]}>`, 'lon'))
+      if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180) || !m[2].includes('lat')) return []
+      const ele = /<ele>\s*([-\d.]+)/.exec(m[3] ?? '')?.[1], time = Date.parse(/<time>([^<]+)<\/time>/.exec(m[3] ?? '')?.[1] ?? '')
+      return [[lat, lon, ele == null ? null : Number(ele), Number.isNaN(time) ? 0 : time]]
+    })).filter(s => s.length)
+    if (segs.length) out.push({ name, segs })
+  }
+  return out
+}

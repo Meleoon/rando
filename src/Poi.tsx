@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { db, deletePoiType, download, uid } from './db.ts'
 import { distance, fmtDist, OTHER_TYPE, parseWaypoints, planImport, safeColor, toGPX, type Hike, type Poi, type PoiType } from './logic.ts'
-import { Icon, IconField } from './IconPicker.tsx'
+import { Icon, IconField, Px } from './IconPicker.tsx'
 import { Sun, today } from './Sun.tsx'
 import { shrink } from './ItemForm.tsx'
 import { CapLine } from './Direction.tsx'
@@ -9,7 +9,7 @@ import { useCompass } from './compass.ts'
 
 const FALLBACK: PoiType = { id: OTHER_TYPE, name: 'Autre', color: '#777777', icon: 'epingle' }
 export const typeOf = (types: PoiType[], id: string) => types.find(t => t.id === id) ?? types.find(t => t.id === OTHER_TYPE) ?? FALLBACK
-const SWATCHES = ['#c62828', '#e65c00', '#b8860b', '#2e8b3a', '#1e6fd9', '#7b3fb0', '#d81b60', '#7a4a1e', '#4a6a8a', '#111111']
+export const SWATCHES = ['#c62828', '#e65c00', '#b8860b', '#2e8b3a', '#1e6fd9', '#7b3fb0', '#d81b60', '#7a4a1e', '#4a6a8a', '#111111']
 
 // Pictogram on a light tile framed by the type colour: the pictogram alone identifies the type.
 export const PoiBadge = ({ type, size = 48 }: { type: PoiType; size?: number }) =>
@@ -40,10 +40,10 @@ export function PoiSheet({ poi, types, hikes, pos, acc, onClose, onMove, onCente
     <Sun date={poi.date} lat={poi.lat} lon={poi.lon} />
 
     <div class="row" style={{ margin: '8px 0' }}>
-      <button class="btn grow" onClick={onCenter}>🎯 Centrer</button>
-      <button class="btn grow" onClick={onMove}>✋ Déplacer</button>
-      {pos && <button class="btn grow" onClick={() => up({ lat: pos[0], lon: pos[1] })}>📍 À ma position</button>}
-      <button class="btn grow" onClick={onMeasure}>📏 Vers un autre point</button>
+      <button class="btn grow" onClick={onCenter}><Px id="cible" /> Centrer</button>
+      <button class="btn grow" onClick={onMove}><Px id="deplacer" /> Déplacer</button>
+      {pos && <button class="btn grow" onClick={() => up({ lat: pos[0], lon: pos[1] })}><Px id="position" /> À ma position</button>}
+      <button class="btn grow" onClick={onMeasure}><Px id="regle" /> Vers un autre point</button>
     </div>
 
     <h3 style={{ margin: '8px 0 4px' }}>Type</h3>
@@ -67,7 +67,7 @@ export function PoiSheet({ poi, types, hikes, pos, acc, onClose, onMove, onCente
     {photoUrl && <><img class="photo" src={photoUrl} alt="" /><button class="btn" onClick={() => up({ photo: undefined })}>Retirer la photo</button></>}
 
     <div class="row" style={{ marginTop: '10px' }}>
-      <button class="btn grow" onClick={onClose}>✔ Fermer</button>
+      <button class="btn grow" onClick={onClose}><Px id="valider" /> Fermer</button>
       <button class="btn danger" onClick={remove}>Supprimer</button>
     </div>
     <p class="muted">Modifications enregistrées automatiquement.</p>
@@ -111,14 +111,14 @@ export function PoiList({ pois, types, hikes, pos, onOpen, onClose }: Ctx & { po
       {shown.map(p => { const t = typeOf(types, p.typeId); return <button class="btn poirow" onClick={() => onOpen(p)}>
         <PoiBadge type={t} size={44} />
         <span class="grow"><b>{p.name || t.name}</b><br /><span class="muted">{t.name}{pos && ` · ${fmtDist(dist(p))}`}</span></span>
-        <span aria-hidden="true">🎯</span>
+        <Px id="cible" />
       </button> })}
       {!shown.length && <p class="muted">{pois.length ? 'Aucun point ne correspond.' : 'Aucun point. Appui long sur la carte, ou « ＋ Point ici ».'}</p>}
     </div>
     <div class="row" style={{ marginTop: '8px' }}>
-      <button class="btn grow" onClick={() => setManage(true)}>🎨 Types</button>
-      <button class="btn grow" disabled={!shown.length} onClick={exportGpx}>⬇ GPX</button>
-      <label class="btn grow" style={{ textAlign: 'center' }}>⬆ GPX<input type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden onChange={e => importGpx(e.currentTarget.files?.[0])} /></label>
+      <button class="btn grow" onClick={() => setManage(true)}><Px id="palette" /> Types</button>
+      <button class="btn grow" disabled={!shown.length} onClick={exportGpx}><Px id="flecheBas" /> GPX</button>
+      <label class="btn grow" style={{ textAlign: 'center' }}><Px id="flecheHaut" /> GPX<input type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden onChange={e => importGpx(e.currentTarget.files?.[0])} /></label>
     </div>
     <p class="muted">L'export GPX contient les points affichés (filtres appliqués), sans les photos.</p>
   </div></div>

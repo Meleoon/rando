@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
+import { Px } from './IconPicker.tsx'
 import { db, download, exportAll, importAll, uid } from './db.ts'
 import { parseLighterPack, STARTER } from './logic.ts'
 
@@ -7,7 +8,7 @@ export function Data() {
   const refresh = async () => {
     const est = await navigator.storage?.estimate?.()
     const persisted = await navigator.storage?.persisted?.()
-    setInfo(`${est?.usage ? (est.usage / 1e6).toFixed(0) : '?'} Mo utilisés · stockage ${persisted ? 'protégé ✔' : 'non protégé (installe l\'app sur l\'écran d\'accueil)'}`)
+    setInfo(`${est?.usage ? (est.usage / 1e6).toFixed(0) : '?'} Mo utilisés · stockage ${persisted ? 'protégé' : 'non protégé (installe l\'app sur l\'écran d\'accueil)'}`)
   }
   useEffect(() => { refresh() }, [])
 
@@ -37,8 +38,8 @@ export function Data() {
       <h2>Sauvegarde</h2>
       <p class="muted">Tout est stocké uniquement sur ce téléphone. Exporte régulièrement un fichier de sauvegarde (il contient les photos, pas les cartes).</p>
       <div class="row">
-        <button class="btn" onClick={doExport}>⬇ Exporter</button>
-        <label class="btn">⬆ Restaurer<input type="file" accept=".json,application/json" hidden onChange={e => doImport(e.currentTarget.files?.[0])} /></label>
+        <button class="btn" onClick={doExport}><Px id="flecheBas" /> Exporter</button>
+        <label class="btn"><Px id="flecheHaut" /> Restaurer<input type="file" accept=".json,application/json" hidden onChange={e => doImport(e.currentTarget.files?.[0])} /></label>
       </div>
       <p class="muted">{info}</p>
     </div>

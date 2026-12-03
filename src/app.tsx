@@ -4,8 +4,10 @@ import { Hikes } from './Hikes.tsx'
 import { Notes } from './Notes.tsx'
 import { MapView } from './MapView.tsx'
 import { Data } from './Data.tsx'
+import { Px } from './IconPicker.tsx'
+import './tracking.ts' // starts the recent trail and resumes an unfinished recording
 
-const TABS = [['inv', '🎒 Sacs'], ['hikes', '🥾 Randos'], ['notes', '📝 Notes'], ['map', '🗺 Carte'], ['data', '💾 Données']] as const
+const TABS = [['inv', 'sac', 'Sacs'], ['hikes', 'chaussures', 'Randos'], ['notes', 'livre', 'Notes'], ['map', 'carte', 'Carte'], ['data', 'disquette', 'Données']] as const
 type Tab = typeof TABS[number][0]
 
 export function App() {
@@ -18,6 +20,6 @@ export function App() {
     {tab === 'notes' && <Notes />}
     {tab === 'map' && <MapView hikeId={mapHike} />}
     {tab === 'data' && <Data />}
-    <nav class="tabs dock">{TABS.map(([k, l]) => <button class={tab === k ? 'on' : ''} onClick={() => go(k)}>{l}</button>)}</nav>
+    <nav class="tabs dock">{TABS.map(([k, ic, l]) => <button class={tab === k ? 'on' : ''} onClick={() => go(k)}><Px id={ic} /> {l}</button>)}</nav>
   </>
 }
